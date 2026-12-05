@@ -28,6 +28,8 @@ wrangler = "4.129.0"
 [tasks."env:contract"]
 hide = true
 description = "Every variable this repository needs, and whether it is a secret"
+outputs = []
+output = "interleave"
 run = """
 cat <<'CONTRACT'
 secret  BOSUN_PRIVATE_KEY
@@ -39,10 +41,12 @@ CONTRACT
 
 [tasks.dev]
 description = "Run the offline application demo"
+outputs = []
 raw = true
 run = "go run ./cmd/gopro-yank --demo"
 
 [tasks.format]
+outputs = []
 run = "gofmt -w cmd internal"
 
 [tasks.build]
@@ -66,18 +70,21 @@ go test -race ./...
 
 [tasks.changelog]
 description = "Render the Conventional change history"
+outputs = []
+output = "interleave"
 run = 'git cliff --config-url "{{vars.changelog_config}}"'
 
 [tasks.dist]
 description = "Build every release archive, the checksums and the cask into dist/ without publishing"
 sources = ["@group:app", ".goreleaser.yaml"]
-outputs = []
+outputs = ["dist"]
 cache = { enabled = true }
 env = { HOMEBREW_TOOLS_TOKEN = "snapshot" }
 run = "goreleaser release --snapshot --clean"
 
 [tasks.release]
 description = "Publish the release for the checked-out tag"
+outputs = []
 run = "goreleaser release --clean"
 
 [deps.npm]
@@ -88,7 +95,8 @@ run = "npm ci"
 [tasks."www:dev"]
 description = "Develop the website with Vite"
 dir = "www"
-raw = true
+outputs = []
+output = "interleave"
 run = "npm run dev"
 
 [tasks."www:build"]
@@ -115,6 +123,7 @@ wrangler deploy --dry-run
 [tasks."www:deploy"]
 description = "Deploy the build in www/dist to Cloudflare"
 dir = "www"
+outputs = []
 confirm = "Deploy gopro-yank.azohra.com to production?"
 timeout = "5m"
 run = '''
@@ -126,8 +135,10 @@ wrangler deploy --tag "$(git rev-parse --short HEAD)"
 
 [tasks."check:tasks"]
 description = "Every task definition is valid"
+outputs = []
 run = "mise tasks validate"
 
 [tasks.check]
 description = "Check the application and the website"
+outputs = []
 depends = ["check:tasks", "check:app", "www:check"]
