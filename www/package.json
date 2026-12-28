@@ -9,6 +9,6 @@
     "test": "node --test tests/install.test.js tests/site.test.js"
   },
   "devDependencies": {
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }
