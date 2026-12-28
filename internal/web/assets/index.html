@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoPro Yank</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <noscript>
+    <div class="noscript-notice">JavaScript is required to run the GoPro Yank web app.</div>
+  </noscript>
+
+  <div id="app-root" hidden>
+    <header class="app-header">
+      <div class="shell header-inner">
+        <div class="brand-group">
+          <div class="wordmark">
+            <img src="/assets/favicon.svg" alt="" width="28" height="28">
+            <span>gopro<span class="wordmark-accent">-yank</span></span>
+          </div>
+          <span id="version-badge" class="meta-pill">dev</span>
+          <span id="demo-badge" class="demo-pill" hidden>OFFLINE DEMO</span>
+        </div>
+
+        <div class="header-actions">
+          <span id="header-account-pill" class="account-pill" data-tone="warn">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="header-account-text">Not connected</span>
+          </span>
+          <button type="button" id="btn-quit" class="btn btn-secondary">Quit</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="workspace-view" class="shell main-stack">
+      <section class="panel setup-strip" aria-label="Account and archive folder">
+        <div class="setup-col">
+          <div class="section-label">Account</div>
+          <p id="account-status-line" class="setup-headline">Sign in to read your GoPro library.</p>
+          <p id="account-sub-line" class="setup-meta">Credentials stay on this computer.</p>
+          <div id="account-actions" class="action-row"></div>
+        </div>
+
+        <div class="setup-col setup-col-divider">
+          <div class="section-label">Archive folder</div>
+          <div class="path-row">
+            <code id="archive-root-display" class="path-value"></code>
+            <span id="disk-free-pill" class="meta-pill" hidden></span>
+          </div>
+          <p id="archive-summary-line" class="setup-meta">No archive in this folder yet.</p>
+          <div id="archive-actions" class="action-row"></div>
+        </div>
+      </section>
+
+      <section id="task-panel" class="panel task-panel" aria-live="polite" hidden>
+        <div class="task-head">
+          <div class="task-title-wrap">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <div>
+              <h2 id="task-stage" class="task-stage">Working</h2>
+              <p id="task-note" class="setup-meta">Finished files stay saved if you stop.</p>
+            </div>
+          </div>
+          <button type="button" id="btn-stop" class="btn btn-secondary">Stop safely</button>
+        </div>
+
+        <progress id="task-progress" class="progress-bar" max="100"></progress>
+        <div id="task-stats" class="task-stats"></div>
+        <ul id="task-recent" class="recent-list" hidden></ul>
+      </section>
+
+      <section id="banner-panel" class="panel banner-panel" aria-live="polite" hidden>
+        <div class="banner-head">
+          <div class="banner-copy">
+            <h2 id="banner-title" class="banner-title"></h2>
+            <p id="banner-message" class="banner-message"></p>
+            <p id="banner-note" class="setup-meta" hidden></p>
+          </div>
+          <div class="banner-actions">
+            <button type="button" id="banner-report-link" class="btn btn-secondary" hidden>Open report</button>
+            <button type="button" id="btn-dismiss-banner" class="btn btn-ghost">Dismiss</button>
+          </div>
+        </div>
+        <div id="banner-counts" class="banner-counts" hidden></div>
+        <ul id="banner-issues" class="issue-list" hidden></ul>
+      </section>
+
+      <section class="panel library-panel" aria-label="GoPro library">
+        <div id="library-empty" class="empty-state">
+          <h1 class="empty-title">Bring your GoPro library home.</h1>
+          <p id="library-empty-copy" class="empty-copy">
+            Reading your library is read-only. Nothing downloads until you review the plan and confirm.
+          </p>
+          <div id="library-empty-actions" class="action-row"></div>
+        </div>
+
+        <div id="library-loaded" hidden>
+          <div class="library-head">
+            <div class="library-title-block">
+              <h1 class="library-title">GoPro library</h1>
+              <p id="library-headline" class="library-headline"></p>
+              <p id="library-types" class="setup-meta"></p>
+            </div>
+            <div class="library-primary-action">
+              <button type="button" id="btn-primary-archive" class="btn btn-primary"></button>
+            </div>
+          </div>
+
+          <dl class="plan-metrics" aria-label="Archive plan">
+            <div class="metric-cell">
+              <dt>Archived</dt>
+              <dd id="metric-archived" class="metric-val tone-good">0</dd>
+              <dd id="metric-archived-sub" class="metric-sub">0 B</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Ready to archive</dt>
+              <dd id="metric-remaining" class="metric-val">0</dd>
+              <dd id="metric-remaining-sub" class="metric-sub">0 B</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Manual export</dt>
+              <dd id="metric-manual" class="metric-val tone-warn">0</dd>
+              <dd class="metric-sub">MultiClipEdit &amp; skipped</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Space available</dt>
+              <dd id="metric-space" class="metric-val">—</dd>
+              <dd id="metric-space-sub" class="metric-sub">On destination volume</dd>
+            </div>
+          </dl>
+
+          <div class="toolbar">
+            <div id="filter-tabs" class="filter-tabs" role="tablist" aria-label="Filter items by status"></div>
+            <div class="search-wrap">
+              <label for="library-search" class="sr-only">Search library items</label>
+              <input id="library-search" class="text-input" type="search" placeholder="Search filename, ID, or date" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="table-scroll" tabindex="0" aria-label="Library items">
+            <table class="items-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">File</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="col-num">Size</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="col-action">Action</th>
+                </tr>
+              </thead>
+              <tbody id="library-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="library-no-matches" class="table-empty" hidden>
+            <p>No items match the current filter.</p>
+            <button type="button" id="btn-clear-filters" class="btn btn-secondary">Clear filters</button>
+          </div>
+
+          <p id="library-footnote" class="table-footnote" hidden></p>
+        </div>
+      </section>
+    </main>
+
+    <main id="stopped-view" class="shell stopped-view" hidden>
+      <section class="panel empty-state">
+        <img src="/assets/favicon.svg" alt="" width="40" height="40">
+        <h1 class="empty-title">GoPro Yank has stopped.</h1>
+        <p class="empty-copy">You can close this browser tab. Run <code>gopro-yank</code> in your terminal whenever you want to return.</p>
+      </section>
+    </main>
+
+    <main id="auth-error-view" class="shell stopped-view" hidden>
+      <section class="panel empty-state">
+        <img src="/assets/favicon.svg" alt="" width="40" height="40">
+        <h1 class="empty-title">Session link required.</h1>
+        <p class="empty-copy">Open the tokenized localhost URL printed by <code>gopro-yank</code> in your terminal to authenticate this browser tab.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Folder & Drive Picker Dialog -->
+  <dialog id="dialog-folder" class="modal" aria-labelledby="dialog-folder-title">
+    <div class="modal-head">
+      <h2 id="dialog-folder-title" class="modal-title">Choose archive folder</h2>
+      <button type="button" class="btn btn-ghost modal-close" data-close="dialog-folder">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="section-label">Drives &amp; places</div>
+      <div id="fs-volumes" class="volume-list"></div>
+
+      <div class="fs-path-bar">
+        <button type="button" id="btn-fs-up" class="btn btn-secondary">Up</button>
+        <code id="fs-current-path" class="path-value"></code>
+        <span id="fs-free-space" class="meta-pill" hidden></span>
+      </div>
+
+      <div id="fs-dirs" class="dir-list" role="list"></div>
+      <p id="fs-empty-note" class="setup-meta" hidden>No subfolders here.</p>
+
+      <form id="form-mkdir" class="mkdir-row">
+        <label for="input-mkdir" class="sr-only">New folder name</label>
+        <input id="input-mkdir" class="text-input" type="text" placeholder="New folder name" autocomplete="off">
+        <button type="submit" class="btn btn-secondary">Create folder</button>
+      </form>
+      <p id="fs-error" class="inline-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close="dialog-folder">Cancel</button>
+      <button type="button" id="btn-use-folder" class="btn btn-primary">Use this folder</button>
+    </div>
+  </dialog>
+
+  <!-- Archive Confirmation Dialog -->
+  <dialog id="dialog-archive" class="modal" aria-labelledby="dialog-archive-title">
+    <div class="modal-head">
+      <h2 id="dialog-archive-title" class="modal-title">Start archiving?</h2>
+      <button type="button" class="btn btn-ghost modal-close" data-close="dialog-archive">Close</button>
+    </div>
+    <div class="modal-body">
+      <dl class="confirm-dl">
+        <div>
+          <dt>Originals to archive</dt>
+          <dd id="confirm-count" class="mono"></dd>
+        </div>
+        <div>
+          <dt>Download size</dt>
+          <dd id="confirm-size" class="mono"></dd>
+        </div>
+        <div>
+          <dt>Space available</dt>
+          <dd id="confirm-space" class="mono"></dd>
+        </div>
+        <div>
+          <dt>Destination folder</dt>
+          <dd id="confirm-folder" class="mono path-value"></dd>
+        </div>
+      </dl>
+
+      <p id="confirm-space-warning" class="callout callout-warn" hidden></p>
+      <p class="callout callout-good">Nothing is deleted from GoPro. Saved files are checked with SHA-256 and you can stop safely at any time.</p>
+      <p id="archive-dialog-error" class="inline-error" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close="dialog-archive">Cancel</button>
+      <button type="button" id="btn-archive-change-folder" class="btn btn-secondary">Change folder</button>
+      <button type="button" id="btn-confirm-archive" class="btn btn-primary">Start archiving</button>
+    </div>
+  </dialog>
+
+  <!-- Connect / Paste Cookie Token Dialog -->
+  <dialog id="dialog-token" class="modal" aria-labelledby="dialog-token-title">
+    <div class="modal-head">
+      <h2 id="dialog-token-title" class="modal-title">Connect GoPro account</h2>
+      <button type="button" class="btn btn-ghost modal-close" data-close="dialog-token">Close</button>
+    </div>
+    <form id="form-token" class="modal-body">
+      <div id="token-browser-option" class="browser-option">
+        <p class="setup-meta">Sign in on gopro.com in a separate browser window without sharing your password.</p>
+        <button type="button" id="btn-dialog-browser-login" class="btn btn-secondary">Sign in with browser</button>
+      </div>
+
+      <div class="token-manual-block">
+        <div class="section-label">Paste cookie token</div>
+        <p class="setup-meta">
+          For Safari, Firefox, or headless sessions: sign in at <code>gopro.com</code>, copy the
+          <code>gp_access_token</code> cookie value or full <code>Cookie:</code> header, and paste it below.
+        </p>
+        <label for="input-token" class="sr-only">GoPro access token or Cookie header</label>
+        <textarea id="input-token" class="text-input token-input" rows="3" placeholder="gp_access_token=... or paste raw token" autocomplete="off" spellcheck="false"></textarea>
+        <p id="token-error" class="inline-error" hidden></p>
+      </div>
+
+      <div class="modal-foot modal-foot-flush">
+        <button type="button" class="btn btn-secondary" data-close="dialog-token">Cancel</button>
+        <button type="submit" id="btn-submit-token" class="btn btn-primary">Connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Mark Manual / Skip Dialog -->
+  <dialog id="dialog-skip" class="modal" aria-labelledby="dialog-skip-title">
+    <div class="modal-head">
+      <h2 id="dialog-skip-title" class="modal-title">Mark for manual export</h2>
+      <button type="button" class="btn btn-ghost modal-close" data-close="dialog-skip">Close</button>
+    </div>
+    <form id="form-skip" class="modal-body">
+      <p id="skip-item-label" class="setup-headline"></p>
+      <p class="setup-meta">Skipped items are recorded as manual exports and excluded from automatic downloads.</p>
+      <label for="input-skip-reason" class="field-label">Reason</label>
+      <input id="input-skip-reason" class="text-input" type="text" required autocomplete="off">
+      <p id="skip-error" class="inline-error" hidden></p>
+      <div class="modal-foot modal-foot-flush">
+        <button type="button" class="btn btn-secondary" data-close="dialog-skip">Cancel</button>
+        <button type="submit" id="btn-confirm-skip" class="btn btn-primary">Mark manual</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Local Archive Dialog -->
+  <dialog id="dialog-delete" class="modal" aria-labelledby="dialog-delete-title">
+    <div class="modal-head">
+      <h2 id="dialog-delete-title" class="modal-title">Delete local archive?</h2>
+      <button type="button" class="btn btn-ghost modal-close" data-close="dialog-delete">Close</button>
+    </div>
+    <form id="form-delete" class="modal-body">
+      <dl class="confirm-dl">
+        <div>
+          <dt>Folder</dt>
+          <dd id="delete-folder" class="mono path-value"></dd>
+        </div>
+        <div>
+          <dt>Archived originals</dt>
+          <dd id="delete-originals" class="mono"></dd>
+        </div>
+        <div>
+          <dt>Recorded files</dt>
+          <dd id="delete-files" class="mono"></dd>
+        </div>
+        <div>
+          <dt>Recorded size</dt>
+          <dd id="delete-bytes" class="mono"></dd>
+        </div>
+      </dl>
+
+      <p class="callout callout-danger">
+        Permanently deletes recorded files from this computer. Nothing is deleted from GoPro; unrelated files and the folder stay.
+      </p>
+
+      <label for="input-delete-confirm" class="field-label">Type <code>DELETE</code> to confirm</label>
+      <input id="input-delete-confirm" class="text-input mono" type="text" placeholder="DELETE" autocomplete="off" spellcheck="false">
+      <p id="delete-error" class="inline-error" hidden></p>
+
+      <div class="modal-foot modal-foot-flush">
+        <button type="button" class="btn btn-secondary" data-close="dialog-delete">Cancel</button>
+        <button type="submit" id="btn-confirm-delete" class="btn btn-danger" disabled>Delete local archive</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

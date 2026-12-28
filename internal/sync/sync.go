@@ -18,19 +18,31 @@ import (
 // ErrArchiveIncomplete reports that an archive or verification run finished with blockers or issues.
 var ErrArchiveIncomplete = errors.New("archive needs attention")
 
+// InspectedItem summarizes one cloud media item compared against the local archive.
+type InspectedItem struct {
+	ID           string `json:"id"`
+	Filename     string `json:"filename"`
+	MediaType    string `json:"media_type"`
+	CapturedDate string `json:"captured_date,omitempty"`
+	FileSize     int64  `json:"file_size"`
+	Status       string `json:"status"` // "archived", "ready", "repair", "manual"
+	Reason       string `json:"reason,omitempty"`
+}
+
 // LibraryInspection is a read-only summary of the cloud library compared against a local archive.
 type LibraryInspection struct {
-	Total          int
-	TotalBytes     int64
-	Archived       int
-	ArchivedBytes  int64
-	Remaining      int
-	RemainingBytes int64
-	Manual         int
-	Earliest       string
-	Latest         string
-	Types          map[string]int
-	ArchiveRoot    string
+	Total          int             `json:"total"`
+	TotalBytes     int64           `json:"total_bytes"`
+	Archived       int             `json:"archived"`
+	ArchivedBytes  int64           `json:"archived_bytes"`
+	Remaining      int             `json:"remaining"`
+	RemainingBytes int64           `json:"remaining_bytes"`
+	Manual         int             `json:"manual"`
+	Earliest       string          `json:"earliest,omitempty"`
+	Latest         string          `json:"latest,omitempty"`
+	Types          map[string]int  `json:"types"`
+	ArchiveRoot    string          `json:"archive_root"`
+	Items          []InspectedItem `json:"items,omitempty"`
 	items          []gopro.MediaItem
 }
 
@@ -109,6 +121,7 @@ func inspectItems(items []gopro.MediaItem, a *archive.Archive) LibraryInspection
 		Total:       len(items),
 		Types:       map[string]int{},
 		ArchiveRoot: a.Root,
+		Items:       make([]InspectedItem, 0, len(items)),
 		items:       append([]gopro.MediaItem(nil), items...),
 	}
 	for _, item := range items {
@@ -123,8 +136,9 @@ func inspectItems(items []gopro.MediaItem, a *archive.Archive) LibraryInspection
 		if date == "" {
 			date = item.CreatedAt
 		}
+		day := ""
 		if archive.DatePath(date) != "_unsorted" {
-			day := date[:10]
+			day = date[:10]
 			if inspection.Earliest == "" || day < inspection.Earliest {
 				inspection.Earliest = day
 			}
@@ -133,21 +147,55 @@ func inspectItems(items []gopro.MediaItem, a *archive.Archive) LibraryInspection
 			}
 		}
 
+		entry := InspectedItem{
+			ID:           item.ID,
+			Filename:     item.Filename,
+			MediaType:    kind,
+			CapturedDate: day,
+			FileSize:     item.FileSize,
+		}
+
 		if item.MediaType == "MultiClipEdit" {
 			inspection.Manual++
+			entry.Status = "manual"
+			entry.Reason = "MultiClipEdit requires manual export"
+			inspection.Items = append(inspection.Items, entry)
 			continue
 		}
-		if record, ok := a.Item(item.ID); ok && record.Status == "manual" {
+		record, hasRecord := a.Item(item.ID)
+		if hasRecord && record.Status == "manual" {
 			inspection.Manual++
+			entry.Status = "manual"
+			entry.Reason = record.Reason
+			if entry.Reason == "" {
+				entry.Reason = "marked for manual export"
+			}
+			inspection.Items = append(inspection.Items, entry)
 			continue
 		}
 		if a.IsArchived(item.ID) {
 			inspection.Archived++
 			inspection.ArchivedBytes += item.FileSize
+			entry.Status = "archived"
+			inspection.Items = append(inspection.Items, entry)
 			continue
 		}
 		inspection.Remaining++
 		inspection.RemainingBytes += item.FileSize
+		if hasRecord && record.Integrity != nil && record.Integrity.Status == "failed" {
+			entry.Status = "repair"
+			if len(record.Integrity.Issues) > 0 {
+				entry.Reason = record.Integrity.Issues[0].Message
+			} else {
+				entry.Reason = "integrity check failed"
+			}
+		} else if hasRecord && record.Status == "failed" && record.Error != "" {
+			entry.Status = "ready"
+			entry.Reason = record.Error
+		} else {
+			entry.Status = "ready"
+		}
+		inspection.Items = append(inspection.Items, entry)
 	}
 	return inspection
 }

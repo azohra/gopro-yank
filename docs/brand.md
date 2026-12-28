@@ -27,8 +27,8 @@ Supporting line: **Download every available original. Verify every saved file.**
 
 ## Palette
 
-The website, interactive terminal app, and offline HTML report share one light
-and dark colour system meeting WCAG AA contrast (`>= 4.5:1`).
+The website, local web app, and offline HTML report share one light and dark
+colour system meeting WCAG AA contrast (`>= 4.5:1`).
 
 | Token | Dark | Light | Role |
 |---|---|---|---|

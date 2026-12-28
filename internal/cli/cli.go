@@ -19,8 +19,7 @@ import (
 	"github.com/azohra/gopro-yank/internal/archive"
 	"github.com/azohra/gopro-yank/internal/gopro"
 	archsync "github.com/azohra/gopro-yank/internal/sync"
-	"github.com/azohra/gopro-yank/internal/tui"
-	"github.com/charmbracelet/x/term"
+	"github.com/azohra/gopro-yank/internal/web"
 )
 
 type exitError struct {
@@ -44,29 +43,22 @@ type App struct {
 	Stderr        io.Writer
 	Version       string
 	ClientOptions []gopro.Option
-	IsInteractive func() bool
+	HasDesktop    func() bool
 	OpenURL       func(string) error
-	RunTUI        func(ctx context.Context, demo bool) error
+	RunUI         func(ctx context.Context, opts web.Options) error
 }
 
-// NewApp returns an App wired to standard OS I/O, browser launching, and the Bubble Tea TUI.
+// NewApp returns an App wired to standard OS I/O, browser launching, and the localhost Web UI.
 func NewApp(version string) *App {
-	app := &App{
-		Stdin:         os.Stdin,
-		Stdout:        os.Stdout,
-		Stderr:        os.Stderr,
-		Version:       version,
-		IsInteractive: terminalIsInteractive,
-		OpenURL:       tui.OpenURL,
+	return &App{
+		Stdin:      os.Stdin,
+		Stdout:     os.Stdout,
+		Stderr:     os.Stderr,
+		Version:    version,
+		HasDesktop: web.HasDesktopSession,
+		OpenURL:    web.OpenURL,
+		RunUI:      web.Run,
 	}
-	app.RunTUI = func(ctx context.Context, demo bool) error {
-		return tui.Run(ctx, tui.Options{
-			Version:       app.Version,
-			Demo:          demo,
-			ClientOptions: app.ClientOptions,
-		})
-	}
-	return app
 }
 
 // Main runs the CLI with standard OS I/O and returns a process exit code.
@@ -87,20 +79,14 @@ func (a *App) defaults() {
 	if a.Version == "" {
 		a.Version = "dev"
 	}
-	if a.IsInteractive == nil {
-		a.IsInteractive = terminalIsInteractive
+	if a.HasDesktop == nil {
+		a.HasDesktop = web.HasDesktopSession
 	}
 	if a.OpenURL == nil {
-		a.OpenURL = tui.OpenURL
+		a.OpenURL = web.OpenURL
 	}
-	if a.RunTUI == nil {
-		a.RunTUI = func(ctx context.Context, demo bool) error {
-			return tui.Run(ctx, tui.Options{
-				Version:       a.Version,
-				Demo:          demo,
-				ClientOptions: a.ClientOptions,
-			})
-		}
+	if a.RunUI == nil {
+		a.RunUI = web.Run
 	}
 }
 
@@ -110,9 +96,6 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	err := a.dispatch(ctx, args)
 	if err == nil || errors.Is(err, flag.ErrHelp) {
 		return 0
-	}
-	if errors.Is(err, tui.ErrInterrupted) {
-		return 130
 	}
 	var exit exitError
 	if errors.As(err, &exit) {
@@ -129,8 +112,8 @@ func (a *App) usage() {
 	_, _ = fmt.Fprint(a.Stdout, `gopro-yank — bring your GoPro library home
 
 Usage:
-  gopro-yank                    Open the interactive app
-  gopro-yank --demo             Explore the interactive app with sample data
+  gopro-yank [options]          Open the web app in your browser
+  gopro-yank --demo             Explore the web app with sample data
   gopro-yank library [options]  Inspect your library without downloading
   gopro-yank archive [options]  Archive or resume available originals
   gopro-yank verify [options]   Check every archived file
@@ -139,8 +122,14 @@ Usage:
   gopro-yank report [options]   Generate the offline HTML report
   gopro-yank skip [options]     Mark items for manual export
 
+Web app options:
+  --demo                        Explore offline sample data without touching disk
+  --no-browser                  Print the localhost URL without opening a browser
+  --out <folder>                Archive folder
+  --port <port>                 Localhost port (default: automatic)
+
 Account:
-  gopro-yank login [options]    Connect without the interactive app
+  gopro-yank login [options]    Connect from the command line
 
 Flags:
   --version, -v                 Print version
@@ -175,11 +164,11 @@ func (a *App) parseFlags(flags *flag.FlagSet, args []string, header string) erro
 
 func (a *App) dispatch(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		if a.IsInteractive() {
-			return a.RunTUI(ctx, false)
+		if !a.HasDesktop() {
+			a.usage()
+			return nil
 		}
-		a.usage()
-		return nil
+		return a.uiCommand(ctx, nil)
 	}
 	switch args[0] {
 	case "-h", "--help", "help":
@@ -188,11 +177,6 @@ func (a *App) dispatch(ctx context.Context, args []string) error {
 	case "-v", "--version", "version":
 		_, _ = fmt.Fprintf(a.Stdout, "gopro-yank %s\n", a.Version)
 		return nil
-	case "--demo":
-		if a.IsInteractive() {
-			return a.RunTUI(ctx, true)
-		}
-		return errors.New("--demo requires an interactive terminal")
 	case "library":
 		return a.libraryCommand(ctx, args[1:])
 	case "archive", "pull":
@@ -210,9 +194,41 @@ func (a *App) dispatch(ctx context.Context, args []string) error {
 	case "login":
 		return a.loginCommand(ctx, args[1:])
 	default:
+		if strings.HasPrefix(args[0], "-") {
+			return a.uiCommand(ctx, args)
+		}
 		a.usage()
 		return exitError{code: 2, err: fmt.Errorf("unknown command: %s", strconv.Quote(args[0]))}
 	}
+}
+
+func (a *App) uiCommand(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("gopro-yank")
+	demo := flags.Bool("demo", false, "explore the web app with sample data")
+	noBrowser := flags.Bool("no-browser", false, "print the localhost URL without opening a browser")
+	out := flags.String("out", "", "archive folder")
+	envPath := flags.String("env-file", gopro.DefaultEnvFile(), "saved GoPro login")
+	port := flags.Int("port", 0, "localhost port (0 chooses an available port)")
+	if err := a.parseFlags(flags, args, "Usage: gopro-yank [options]"); err != nil {
+		return err
+	}
+	if flags.NArg() > 0 {
+		return exitError{code: 2, err: fmt.Errorf("unexpected argument: %s", strconv.Quote(flags.Arg(0)))}
+	}
+	if *port < 0 || *port > 65535 {
+		return exitError{code: 2, err: errors.New("port must be between 0 and 65535")}
+	}
+	return a.RunUI(ctx, web.Options{
+		Version:       a.Version,
+		Demo:          *demo,
+		ArchiveRoot:   *out,
+		EnvPath:       *envPath,
+		Port:          *port,
+		NoBrowser:     *noBrowser || !a.HasDesktop(),
+		Stdout:        a.Stdout,
+		ClientOptions: a.ClientOptions,
+		OpenURL:       a.OpenURL,
+	})
 }
 
 func (a *App) readPrompt(reader *bufio.Reader, label string) (string, error) {
@@ -531,7 +547,7 @@ func (a *App) reportCommand(args []string) error {
 	}
 	_, _ = fmt.Fprintln(a.Stdout, reportPath)
 	if *open {
-		target, err := tui.FileURL(reportPath)
+		target, err := web.FileURL(reportPath)
 		if err != nil {
 			return err
 		}
@@ -585,8 +601,4 @@ func (a *App) skipCommand(args []string) error {
 	}
 	_, err = archive.RenderReport(arch, nil)
 	return err
-}
-
-func terminalIsInteractive() bool {
-	return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }

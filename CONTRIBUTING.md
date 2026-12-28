@@ -1,7 +1,8 @@
 # Contributing
 
 The repository is a Go module at the root and a Vite website in `www/`. The Go
-executable does not require Node.js or CGO at runtime.
+executable embeds its local web UI via `go:embed` and does not require Node.js
+or CGO at runtime or build time.
 
 ```sh
 mise run check
@@ -9,8 +10,8 @@ mise run dev
 mise run www:dev
 ```
 
-The demo is offline. Tests use fixtures and local `httptest.Server` instances;
-never hit a real GoPro account in tests.
+The demo is offline and sandboxed. Tests use fixtures and local
+`httptest.Server` instances; never hit a real GoPro account in tests.
 
 ## Code map
 
@@ -20,24 +21,29 @@ never hit a real GoPro account in tests.
 | GoPro API client, browser login, credentials | [`internal/gopro/`](internal/gopro/) |
 | Archive manifest, verification, extraction, deletion, report | [`internal/archive/`](internal/archive/) |
 | Shared inspect, archive, and verify workflows | [`internal/sync/`](internal/sync/) |
-| Interactive Bubble Tea TUI | [`internal/tui/`](internal/tui/) |
+| Embedded localhost web UI and API | [`internal/web/`](internal/web/) |
 | Command-line interface and guidance tests | [`internal/cli/`](internal/cli/) |
 | Website and install scripts | [`www/`](www/) |
 | Release packaging | [`.goreleaser.yaml`](.goreleaser.yaml) |
 
-Keep core behaviour in `internal/sync` and `internal/archive` so the TUI and
+Keep core behaviour in `internal/sync` and `internal/archive` so the web UI and
 CLI always agree.
 
 ## Safety contracts
 
 - Library inspection never writes to disk or downloads media.
-- Downloads require confirmation in the TUI; cloud media is never deleted.
+- Downloads require confirmation in the web UI; cloud media is never deleted.
 - Stopping an archive run safely cancels in-flight work without marking
   canceled items as failed in `manifest.json`.
 - Local deletion validates every manifest path through `archive.SecureJoin`
   before removing anything, preserving unrelated files and the archive root.
 - Credentials stay local with mode `0600`; secret tokens stay out of logs,
   snapshots, fixtures, archive output, and commits.
+- The local web UI binds strictly to `127.0.0.1`, passes a per-session random
+  token in the URL fragment (`#token=`) for `Authorization: Bearer` requests
+  (zero cookies), isolates folder navigation to server-issued directory IDs and
+  `os.OpenRoot`, validates `Host`, `Origin`, and `X-GoPro-Yank` on mutations,
+  and keeps `--demo` completely sandboxed from the host filesystem.
 - Completion covers downloadable originals; unavailable items remain visible.
 
 Route archive-relative paths through `archive.SecureJoin` and write manifests,

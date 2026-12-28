@@ -30,7 +30,7 @@ irm https://gopro-yank.azohra.com/install.ps1 | iex
 
 Each install script selects the build for your computer, checks its SHA-256
 digest against the published `checksums.txt`, installs `gopro-yank`, and opens
-the app.
+the app in your browser.
 
 With Homebrew:
 
@@ -39,22 +39,26 @@ brew install --cask azohra/tools/gopro-yank
 gopro-yank
 ```
 
-Running `gopro-yank` opens the interactive app. It walks you through connecting
-GoPro, reviewing your library, choosing a folder, and confirming the download.
+Running `gopro-yank` starts a local loopback web server and opens the app in
+your browser. It walks you through connecting GoPro, reviewing your library,
+choosing a folder or external drive, and confirming the download.
 
 Want an offline tour first? Run `gopro-yank --demo` to explore with sample data
 and no account.
 
-![GoPro Yank showing the interactive archive flow](docs/demo.gif)
+![GoPro Yank local web app showing the offline demo library](docs/app.png)
 
 ## Look first. Download second.
 
-1. Sign in on GoPro's website. GoPro Yank never sees your password.
+1. Sign in on GoPro's website (or paste your `gp_access_token` / `Cookie:`
+   header in the app if you use Safari or Firefox). GoPro Yank never sees your
+   password.
 2. Review capture dates, media types, total size, what is already archived, and
    what still needs a manual export.
-3. Choose a folder or external drive and confirm the download size and free
-   space.
-4. GoPro Yank downloads the available originals and checks every saved file.
+3. Pick a folder or external drive with the built-in folder browser and confirm
+   the download size and free space.
+4. GoPro Yank downloads the available originals with live progress and checks
+   every saved file.
 
 Stop whenever you like. Completed files stay recorded, canceled downloads do
 not pollute the manifest, and the next run picks up what remains.
@@ -92,6 +96,9 @@ listed for manual export.
 
 ## Command line
 
+Over SSH or in scripts, every operation is available directly from the command
+line (bare `gopro-yank` prints CLI usage when no desktop session is present):
+
 ```sh
 gopro-yank library
 gopro-yank archive --out /Volumes/Photos/GoPro
@@ -104,7 +111,8 @@ gopro-yank skip --out /Volumes/Photos/GoPro --reason "Exported manually" <media-
 
 Run `gopro-yank <command> --help` for options. On a machine without a browser,
 use `gopro-yank login --no-browser` (it accepts a raw `gp_access_token` or a
-pasted `Cookie:` header). Environment-based setups can start from
+pasted `Cookie:` header), or start the web app without launching a browser via
+`gopro-yank --no-browser`. Environment-based setups can start from
 [`.env.example`](.env.example). The older `pull` command stays as an alias for
 `archive`.
 

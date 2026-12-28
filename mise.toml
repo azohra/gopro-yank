@@ -21,6 +21,7 @@ app = [
   "README.md",
   "CONTRIBUTING.md",
   "docs/brand.md",
+  "docs/app.png",
   "www/public/favicon.svg",
 ]
 www = ["www/**", "!www/node_modules/**", "!www/dist/**"]
