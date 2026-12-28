@@ -4,12 +4,6 @@
 /www/dist/
 node_modules/
 
-# Local remnants from the Python version
-/.venv/
-/.pytest_cache/
-/.ruff_cache/
-__pycache__/
-
 # Credentials, state, and downloaded media
 .env
 .env.local

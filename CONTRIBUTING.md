@@ -9,40 +9,40 @@ mise run dev
 mise run www:dev
 ```
 
-The demo is offline. Tests use fixtures and local test servers; never use a real
-GoPro account.
+The demo is offline. Tests use fixtures and local `httptest.Server` instances;
+never hit a real GoPro account in tests.
 
 ## Code map
 
 | Area | Location |
 |---|---|
-| Entry point and version | [`cmd/gopro-yank/`](cmd/gopro-yank/) |
-| Shared workflows | [`operations.go`](internal/app/operations.go) |
-| TUI and supported CLI | [`tui.go`](internal/app/tui.go), [`tui_view.go`](internal/app/tui_view.go), [`cli.go`](internal/app/cli.go) |
-| Historical CLI aliases | [`cli_compat.go`](internal/app/cli_compat.go) |
-| Archive, transfer, checks, and deletion | [`archive.go`](internal/app/archive.go), [`transfer.go`](internal/app/transfer.go), [`delete.go`](internal/app/delete.go) |
-| Offline report | [`report.go`](internal/app/report.go) |
-| Website | [`www/`](www/) |
+| Entry point and signal handling | [`cmd/gopro-yank/`](cmd/gopro-yank/) |
+| GoPro API client, browser login, credentials | [`internal/gopro/`](internal/gopro/) |
+| Archive manifest, verification, extraction, deletion, report | [`internal/archive/`](internal/archive/) |
+| Shared inspect, archive, and verify workflows | [`internal/sync/`](internal/sync/) |
+| Interactive Bubble Tea TUI | [`internal/tui/`](internal/tui/) |
+| Command-line interface and guidance tests | [`internal/cli/`](internal/cli/) |
+| Website and install scripts | [`www/`](www/) |
 | Release packaging | [`.goreleaser.yaml`](.goreleaser.yaml) |
 
-Keep behavior in shared workflows so the TUI and CLI agree. Compatibility
-commands support old scripts; they are not a second product surface.
+Keep core behaviour in `internal/sync` and `internal/archive` so the TUI and
+CLI always agree.
 
 ## Safety contracts
 
-- Library inspection does not write or download.
-- Downloads require confirmation; cloud media is never deleted.
-- Local deletion validates every manifest path before removing anything. It
-  preserves unrelated files and the selected archive folder.
-- Credentials remain local. Credential files use mode `0600`, and secret values
-  stay out of logs, fixtures, archive output, and commits.
-- Completion covers downloadable originals; unavailable media remains visible.
+- Library inspection never writes to disk or downloads media.
+- Downloads require confirmation in the TUI; cloud media is never deleted.
+- Stopping an archive run safely cancels in-flight work without marking
+  canceled items as failed in `manifest.json`.
+- Local deletion validates every manifest path through `archive.SecureJoin`
+  before removing anything, preserving unrelated files and the archive root.
+- Credentials stay local with mode `0600`; secret tokens stay out of logs,
+  snapshots, fixtures, archive output, and commits.
+- Completion covers downloadable originals; unavailable items remain visible.
 
-Route archive-relative paths through `secureJoin`, and use `atomicWrite` for
-archive records and credentials. Extend the safety tests whenever filesystem
-behavior changes. Use `t.TempDir()` for filesystem tests and `httptest.Server`
-for network tests. Test failure paths when a partial operation could affect user
-data.
+Route archive-relative paths through `archive.SecureJoin` and write manifests,
+checksums, snapshots, and credentials through `archive.AtomicWrite`. Use
+`t.TempDir()` for filesystem tests and `httptest.Server` for network tests.
 
 ## Validation
 
@@ -53,54 +53,50 @@ mise run dist
 mise run changelog
 ```
 
-`mise run check` formats, vets, builds and race-tests the application, then
-builds the website and tests the installer. `mise run dist` runs goreleaser as
-a snapshot: every release archive, the checksums and the Homebrew cask land in
-`dist/` without publishing. Run it when packaging, dependencies or platforms
-change; CI runs both on every pull request.
+`mise run check` validates `mise.toml` tasks, checks `gofmt`, runs `go vet`,
+`golangci-lint`, race-enabled Go tests, and cross-OS builds (`linux/amd64`,
+`windows/amd64`), then builds `www/`, checks `install.sh` syntax, runs the
+installer and built-site tests, and runs `wrangler deploy --dry-run`.
 
-Tasks declare their inputs, and a task whose inputs match a previous successful
-run replays that result instead of running: the Go files are one partition,
-`www/` the other, and `mise.toml` invalidates both. Pull requests restore the
-cache that main last wrote, so a website change does not rerun the Go tests
-and a Go change does not rebuild the site. Only pushes to main write it.
+`mise run dist` runs goreleaser as a snapshot so every release archive,
+`checksums.txt`, and the Homebrew cask land in `dist/` without publishing. CI
+runs both `mise run check` and `mise run dist` on every pull request.
 
-`mise run www:dev` starts Vite with live reload. `mise run www:build` builds
-`www/dist/`, including generated CSS and JavaScript filenames. Files in
-`www/public/` are copied unchanged. Review page changes in a browser at desktop
-and phone widths, including the installation instructions and copy buttons.
+Tasks declare their inputs and cache successful results by content hash: the Go
+files and root docs are one partition, `www/` is the other, and `mise.toml`
+invalidates both. Pull requests restore the cache written by `main`, so a
+website change skips Go checks and a Go change skips website checks.
 
-Keep the README consumer-focused and update `docs/brand.md` only for shared
-voice or visual rules. `mise.toml` owns executable CI and publishing behavior.
-Workflows own triggers, permissions, credentials, and runners.
+`mise run www:dev` starts Vite with live reload. `mise run www:build` outputs
+`www/dist/`, copying files in `www/public/` unchanged. Review visual changes in
+light and dark themes across phone, tablet, and desktop widths before merging.
+
+Keep `README.md` user-focused and update `docs/brand.md` only for shared voice
+or visual tokens. `mise.toml` owns executable CI and publishing steps; GitHub
+workflows own triggers, permissions, credentials, and runners.
 
 ## Releases
 
-release-drafter keeps one draft release on GitHub. The `skip-changelog` label
-excludes a pull request from both release notes and version calculation,
-including titles with a `!` marker. `build`, `chore`, `ci`, `docs`, `style`
-and `test` titles receive that label automatically; it can also exclude other
-changes that do not belong in the installed application's release.
+`release-drafter` maintains one draft release on GitHub. The `skip-changelog`
+label excludes a pull request from both release notes and version calculation,
+including titles with a `!` marker. `build`, `chore`, `ci`, `docs`, `style`,
+and `test` titles receive that label automatically.
 
 For included changes, labels group features under Added and fixes under Fixed.
-`feat` advances the minor version, `fix` advances the patch, and a `!` breaking
-marker advances the major version. Exclusion is decided first.
+`feat` advances the minor version, `fix` advances the patch, and `!` advances
+the major version.
 
-The draft records what is unreleased and is where release notes are edited.
-
-Publishing the draft creates the tag. That runs the Release workflow, which is
-`mise run release`: goreleaser builds the archives for macOS, Linux and Windows
-with the version from the tag, writes `checksums.txt`, attaches them to the
-release, and opens a pull request in homebrew-tools with the generated cask,
-using a token minted from the Bosun app. Assets appear a minute or two after
-publishing.
+Publishing the draft creates the tag and triggers the Release workflow
+(`mise run release`): goreleaser builds the macOS, Linux, and Windows archives
+with the tag version, writes `checksums.txt`, attaches them to the release, and
+opens a pull request in `azohra/homebrew-tools` with the generated cask using a
+token minted from the Bosun app.
 
 The version lives only in the tag. Nothing in the tree changes for a release.
 
 ## Website
 
-Every merge to main that touches `www/` deploys it: the Deploy website workflow
-runs `mise run www:check` and then `mise run www:deploy`, which deploys
-`www/dist` to Cloudflare tagged with the commit. The same two commands work on
-a laptop. Cloudflare keeps every deployed version; to roll back, use
-`wrangler rollback` or check out the earlier commit and deploy again.
+Every merge to `main` that touches `www/` triggers the Deploy website workflow,
+running `mise run www:check` followed by `mise run www:deploy`, which deploys
+`www/dist` to Cloudflare tagged with the short commit SHA. To roll back, run
+`wrangler rollback` or redeploy an earlier commit.

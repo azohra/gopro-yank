@@ -47,7 +47,7 @@ printf 'Downloading GoPro Yank for %s/%s...\n' "$target_os" "$target_arch"
 curl -fsSL "$release_url/$asset" -o "$temporary_dir/$asset"
 curl -fsSL "$release_url/checksums.txt" -o "$temporary_dir/checksums.txt"
 
-expected=$(awk -v asset="$asset" '$2 == asset { print $1 }' "$temporary_dir/checksums.txt")
+expected=$(awk -v asset="$asset" '{ name = $2; sub(/^\*/, "", name); if (name == asset) { print $1; exit } }' "$temporary_dir/checksums.txt")
 [ -n "$expected" ] || {
   printf '%s\n' 'The release checksum list does not include this build.' >&2
   exit 1
@@ -83,17 +83,28 @@ if [ "${GOPRO_YANK_NO_PATH_UPDATE:-0}" != 1 ]; then
   case ":${PATH:-}:" in
     *":$install_dir:"*) ;;
     *)
-      case ${SHELL##*/} in
+      login_shell=${SHELL:-}
+      profile=''
+      case ${login_shell##*/} in
+        fish)
+          printf 'To add %s to your PATH in fish, run:\n  fish_add_path %s\n' "$install_dir" "$install_dir"
+          ;;
         zsh) profile="$HOME/.zprofile" ;;
         bash)
           if [ -f "$HOME/.bash_profile" ]; then profile="$HOME/.bash_profile"; else profile="$HOME/.profile"; fi
           ;;
         *) profile="$HOME/.profile" ;;
       esac
-      path_line='export PATH="$HOME/.local/bin:$PATH"'
-      if [ "$install_dir" = "$HOME/.local/bin" ] && ! grep -F "$path_line" "$profile" >/dev/null 2>&1; then
-        printf '\n# GoPro Yank\n%s\n' "$path_line" >> "$profile"
-        printf 'Added %s to your PATH in %s.\n' "$install_dir" "$profile"
+      if [ -n "$profile" ]; then
+        path_line='export PATH="$HOME/.local/bin:$PATH"'
+        if [ "$install_dir" = "$HOME/.local/bin" ]; then
+          if ! grep -F "$path_line" "$profile" >/dev/null 2>&1; then
+            printf '\n# GoPro Yank\n%s\n' "$path_line" >> "$profile"
+            printf 'Added %s to your PATH in %s.\n' "$install_dir" "$profile"
+          fi
+        else
+          printf 'Add %s to your PATH to run gopro-yank directly.\n' "$install_dir"
+        fi
       fi
       ;;
   esac

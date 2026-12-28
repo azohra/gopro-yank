@@ -3,147 +3,410 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GoPro Yank — download your GoPro Cloud library</title>
-    <meta name="description" content="Download every available GoPro cloud original to a folder you choose, then check every saved file." />
-    <meta name="theme-color" content="#f4f0e8" />
+    <title>GoPro Yank — Bring your GoPro library home.</title>
+    <meta
+      name="description"
+      content="Save every available GoPro cloud original into a plain local folder or external drive, verified with SHA-256."
+    />
+    <meta name="theme-color" content="#F4F0E8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1115" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href="https://gopro-yank.azohra.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="GoPro Yank — download your GoPro Cloud library" />
-    <meta property="og:description" content="Download available GoPro originals into a checked local archive." />
+    <meta property="og:title" content="GoPro Yank — Bring your GoPro library home." />
+    <meta
+      property="og:description"
+      content="Save every available GoPro cloud original into a plain local folder or external drive, verified with SHA-256."
+    />
     <meta property="og:url" content="https://gopro-yank.azohra.com/" />
     <meta property="og:image" content="https://gopro-yank.azohra.com/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="GoPro Yank moving a media library into a checked local archive" />
+    <meta
+      property="og:image:alt"
+      content="GoPro Yank: Bring your GoPro library home into a SHA-256 verified local folder"
+    />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="GoPro Yank — download your GoPro Cloud library" />
-    <meta name="twitter:description" content="Download available GoPro originals into a checked local archive." />
+    <meta name="twitter:title" content="GoPro Yank — Bring your GoPro library home." />
+    <meta
+      name="twitter:description"
+      content="Save every available GoPro cloud original into a plain local folder or external drive, verified with SHA-256."
+    />
     <meta name="twitter:image" content="https://gopro-yank.azohra.com/og.png" />
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <header class="site-header shell">
-      <a class="wordmark" href="/" aria-label="GoPro Yank home">
-        <img src="/favicon.svg" alt="" width="36" height="36" />
-        <span>gopro<span>-yank</span></span>
-      </a>
-      <nav aria-label="Main navigation">
-        <a href="https://github.com/azohra/gopro-yank">Source</a>
-        <a class="nav-download" href="#install">Install</a>
-      </nav>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="wordmark" href="/" aria-label="GoPro Yank home">
+          <img src="/favicon.svg" alt="" width="34" height="34" />
+          <span>gopro<span>-yank</span></span>
+        </a>
+        <nav aria-label="Main navigation">
+          <a href="https://github.com/azohra/gopro-yank">Source</a>
+          <a class="nav-cta" href="#install">Install</a>
+        </nav>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero shell">
-        <div class="hero-copy">
-          <p class="product-note"><span></span> Free · open source · runs on your computer</p>
-          <h1>Download your <em>GoPro Cloud library.</em></h1>
-          <p class="lede">Save every available photo and video to a folder or external drive you choose. GoPro Yank checks each file as it arrives.</p>
-          <div class="hero-actions" id="install">
-            <div class="install-panel">
-              <div class="install-title"><strong data-install-title>Install on macOS</strong><span>Terminal</span></div>
-              <p data-install-help>Open Terminal, paste this command, then press Return.</p>
-              <div class="command-row">
-                <code data-install-command>curl -fsSL https://gopro-yank.azohra.com/install.sh | sh &amp;&amp; "$HOME/.local/bin/gopro-yank"</code>
-                <button type="button" data-copy-command>Copy</button>
-              </div>
-              <p class="install-result" data-install-result>The script selects the right build, verifies its checksum, installs it, and opens GoPro Yank.</p>
-              <a class="inspect-link" data-installer-source href="https://github.com/azohra/gopro-yank/blob/main/www/public/install.sh">Read the install script</a>
-            </div>
-            <details class="alternate-downloads">
-              <summary>Other ways to install</summary>
-              <div class="alternate-grid">
-                <section class="homebrew-option">
-                  <h3>Homebrew</h3>
-                  <div class="small-command">
-                    <code>brew install --cask azohra/tools/gopro-yank</code>
-                    <button type="button" data-copy-value="brew install --cask azohra/tools/gopro-yank">Copy</button>
-                  </div>
-                </section>
-                <section class="manual-option">
-                  <h3>Manual downloads</h3>
-                  <p>For people who want to place the executable themselves.</p>
-                  <nav aria-label="Manual downloads">
-                    <a href="https://github.com/azohra/gopro-yank/releases/latest">macOS</a>
-                    <a href="https://github.com/azohra/gopro-yank/releases/latest">Windows</a>
-                    <a href="https://github.com/azohra/gopro-yank/releases/latest">Linux</a>
-                  </nav>
-                </section>
-              </div>
-            </details>
-          </div>
+        <div class="hero-intro">
+          <h1>Bring your GoPro library home.</h1>
+          <p class="lede">
+            Save every available GoPro cloud original into a plain folder on your computer or
+            external drive. Every saved file is verified with SHA-256, nothing is deleted from
+            GoPro, and items like <code>MultiClipEdit</code> that require manual export are listed
+            clearly.
+          </p>
         </div>
 
-        <div class="archive-route" aria-label="Available GoPro originals moving into a checked local archive">
-          <div class="source-label"><span>From</span> GoPro cloud library</div>
-          <div class="media-reel" aria-hidden="true">
-            <div class="media-card coast"><span>GX010118</span><b>00:42</b></div>
-            <div class="media-card snow"><span>GX010119</span><b>01:08</b></div>
-            <div class="media-card trail"><span>GOPR0120</span><b>PHOTO</b></div>
-          </div>
-          <div class="transfer-path" aria-hidden="true"><span>available originals</span><i>↓</i></div>
-          <div class="folder-card">
-            <div class="folder-tab">GoPro/</div>
-            <div class="folder-body">
-              <div class="folder-row"><span>originals/</span><strong>saved</strong></div>
-              <div class="file-row"><span>report.html</span><strong>readable</strong></div>
-              <div class="file-row"><span>manifest.json</span><strong>indexed</strong></div>
-              <div class="file-row"><span>checksums.sha256</span><strong>checked</strong></div>
+        <div class="install-wrap" id="install">
+          <div class="install-panel">
+            <div class="install-header">
+              <div class="os-tabs" role="tablist" aria-label="Operating system">
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-macos"
+                  aria-selected="true"
+                  aria-controls="install-panel-body"
+                  tabindex="0"
+                  data-os="macos"
+                >
+                  macOS
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-linux"
+                  aria-selected="false"
+                  aria-controls="install-panel-body"
+                  tabindex="-1"
+                  data-os="linux"
+                >
+                  Linux
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-windows"
+                  aria-selected="false"
+                  aria-controls="install-panel-body"
+                  tabindex="-1"
+                  data-os="windows"
+                >
+                  Windows
+                </button>
+              </div>
+              <span class="shell-label" data-install-shell>Terminal</span>
             </div>
-            <div class="verified-stamp"><span>●</span> Archive verified</div>
+
+            <div
+              class="install-body"
+              id="install-panel-body"
+              role="tabpanel"
+              aria-labelledby="tab-macos"
+              data-install-tabpanel
+            >
+              <p class="install-help" data-install-help>
+                Apple Silicon Macs. Paste into Terminal and press Return.
+              </p>
+
+              <div class="command-row">
+                <code class="command-code" data-install-command>curl -fsSL https://gopro-yank.azohra.com/install.sh | sh &amp;&amp; "$HOME/.local/bin/gopro-yank"</code>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  data-copy-command
+                  aria-label="Copy install command"
+                >
+                  Copy
+                </button>
+              </div>
+
+              <div class="install-meta">
+                <p class="install-result" data-install-result>
+                  Downloads the macOS build, verifies its SHA-256 checksum, installs to
+                  <code>~/.local/bin</code>, and opens GoPro Yank.
+                </p>
+                <a
+                  class="inspect-link"
+                  data-installer-source
+                  href="https://github.com/azohra/gopro-yank/blob/main/www/public/install.sh"
+                >
+                  Inspect install.sh
+                </a>
+              </div>
+            </div>
           </div>
-          <p class="route-caption">To any folder or external drive</p>
+
+          <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+
+          <details class="alternate-downloads">
+            <summary>Other ways to install</summary>
+            <div class="alternate-body">
+              <div class="alt-block">
+                <h2>Homebrew</h2>
+                <div class="command-row command-row-light">
+                  <code class="command-code">brew install --cask azohra/tools/gopro-yank</code>
+                  <button
+                    type="button"
+                    class="copy-btn copy-btn-light"
+                    data-copy-value="brew install --cask azohra/tools/gopro-yank"
+                    aria-label="Copy Homebrew install command"
+                  >
+                    Copy
+                  </button>
+                </div>
+              </div>
+
+              <div class="alt-block">
+                <h2>Direct release archives</h2>
+                <p class="alt-note">
+                  Download a single executable archive directly from the latest GitHub release and
+                  verify it against <code>checksums.txt</code>.
+                </p>
+                <ul class="release-links">
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/gopro-yank_darwin_arm64.tar.gz">
+                      macOS Apple Silicon
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/gopro-yank_linux_amd64.tar.gz">
+                      Linux x86_64
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/gopro-yank_linux_arm64.tar.gz">
+                      Linux ARM64
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/gopro-yank_windows_amd64.zip">
+                      Windows x86_64
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/gopro-yank_windows_arm64.zip">
+                      Windows ARM64
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases/latest/download/checksums.txt">
+                      checksums.txt
+                    </a>
+                  </li>
+                  <li>
+                    <a href="https://github.com/azohra/gopro-yank/releases">All releases</a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
 
-      <section class="product-section" id="app">
-        <div class="shell terminal-stage">
-          <p class="product-intro">Before anything downloads, GoPro Yank shows what is available, how much space it needs, and where it will be saved.</p>
-          <div class="terminal-window" aria-label="GoPro Yank demo showing a read-only GoPro library review">
-            <div class="terminal-titlebar">
-              <span aria-hidden="true"><i></i><i></i><i></i></span>
-              <strong>gopro-yank --demo</strong>
-              <b>OFFLINE</b>
+      <section class="showcase-section" id="preview" aria-labelledby="preview-heading">
+        <div class="shell">
+          <div class="showcase-head">
+            <h2 id="preview-heading">Inspect before anything downloads</h2>
+            <p>
+              GoPro Yank reads your cloud library first, calculates space needed, and shows which
+              items need manual export. Try it offline with sample data:
+              <code>gopro-yank --demo</code>
+            </p>
+          </div>
+
+          <div class="terminal-window">
+            <div class="terminal-bar">
+              <div class="terminal-title">
+                <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="terminal-cmd" data-showcase-title>gopro-yank --demo</span>
+              </div>
+              <div class="view-tabs" role="tablist" aria-label="Product preview view">
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-library"
+                  aria-selected="true"
+                  aria-controls="panel-library"
+                  tabindex="0"
+                  data-showcase="library"
+                >
+                  Library preview
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-folder"
+                  aria-selected="false"
+                  aria-controls="panel-folder"
+                  tabindex="-1"
+                  data-showcase="folder"
+                >
+                  Saved folder
+                </button>
+              </div>
             </div>
-            <div class="terminal-screen">
-              <p class="terminal-brand">↓&nbsp; GOPRO YANK <span>OFFLINE DEMO</span></p>
-              <p class="terminal-tagline">Bring your GoPro library home.</p>
-              <div class="terminal-panel">
-                <h3>GOPRO LIBRARY</h3>
-                <p>847 originals · 386.0 GB · 2018-06-14 to 2026-07-28</p>
-                <dl>
-                  <div><dt>MultiClipEdit</dt><dd>4</dd></div>
-                  <div><dt>Photo</dt><dd>493</dd></div>
-                  <div><dt>Video</dt><dd>350</dd></div>
-                </dl>
-                <h3>ARCHIVE PLAN</h3>
-                <dl>
-                  <div><dt>Already archived</dt><dd>312</dd></div>
-                  <div><dt>Ready to archive</dt><dd>531&nbsp;&nbsp;244.0 GB</dd></div>
-                  <div><dt>Need manual export</dt><dd>4</dd></div>
-                  <div><dt>Folder</dt><dd>~/Pictures/GoPro</dd></div>
-                </dl>
-                <p class="terminal-safe"><span>●</span> Nothing was downloaded.</p>
-                <p class="terminal-keys"><b>enter</b> archive this library&nbsp;&nbsp;&nbsp; <b>e</b> change folder&nbsp;&nbsp;&nbsp; <b>esc</b> back</p>
+
+            <div class="terminal-stage">
+              <div
+                class="terminal-screen"
+                id="panel-library"
+                role="tabpanel"
+                aria-labelledby="tab-library"
+                data-showcase-panel="library"
+                data-active="true"
+              >
+                <p class="tui-brand">
+                  <span class="tui-arrow" aria-hidden="true">↓</span> GOPRO YANK
+                  <span class="tui-demo-tag">OFFLINE DEMO</span>
+                </p>
+                <p class="tui-tagline">Bring your GoPro library home.</p>
+
+                <div class="tui-box">
+                  <div class="tui-group">
+                    <h3>GOPRO LIBRARY</h3>
+                    <p class="tui-summary">847 originals · 386.0 GB · 2018-06-14 to 2026-07-28</p>
+                    <dl class="tui-list">
+                      <div>
+                        <dt>MultiClipEdit</dt>
+                        <dd>4</dd>
+                      </div>
+                      <div>
+                        <dt>Photo</dt>
+                        <dd>493</dd>
+                      </div>
+                      <div>
+                        <dt>Video</dt>
+                        <dd>350</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div class="tui-group">
+                    <h3>ARCHIVE PLAN</h3>
+                    <dl class="tui-list">
+                      <div>
+                        <dt>Already archived</dt>
+                        <dd>312</dd>
+                      </div>
+                      <div>
+                        <dt>Ready to archive</dt>
+                        <dd>531 · 244.0 GB</dd>
+                      </div>
+                      <div>
+                        <dt>Need manual export</dt>
+                        <dd class="tui-warn">4</dd>
+                      </div>
+                      <div>
+                        <dt>Folder</dt>
+                        <dd class="tui-path">~/Pictures/GoPro</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <p class="tui-verified">✓ Nothing was downloaded.</p>
+                  <p class="tui-keys">
+                    <span><b>enter</b> archive this library</span>
+                    <span><b>e</b> change folder</span>
+                    <span><b>esc</b> back</span>
+                  </p>
+                </div>
+              </div>
+
+              <div
+                class="terminal-screen"
+                id="panel-folder"
+                role="tabpanel"
+                aria-labelledby="tab-folder"
+                data-showcase-panel="folder"
+                data-active="false"
+                aria-hidden="true"
+                inert
+              >
+                <p class="tui-brand">
+                  <span class="tui-arrow" aria-hidden="true">↓</span> PORTABLE ARCHIVE
+                  <span class="tui-demo-tag">PLAIN FOLDER</span>
+                </p>
+                <p class="tui-tagline">
+                  No proprietary database. Move the folder to any drive and verify it anytime.
+                </p>
+
+                <div class="tui-box">
+                  <div class="tui-group">
+                    <h3>ARCHIVE STRUCTURE</h3>
+                    <ul class="folder-tree">
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/</span>originals/</span
+                        >
+                        <span class="tree-desc">Dated photos and videos</span>
+                      </li>
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/.gopro-yank/</span>report.html</span
+                        >
+                        <span class="tree-desc">Offline report</span>
+                      </li>
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/.gopro-yank/</span>manifest.json</span
+                        >
+                        <span class="tree-desc">Archive index</span>
+                      </li>
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/.gopro-yank/</span>checksums.sha256</span
+                        >
+                        <span class="tree-desc">SHA-256 verification list</span>
+                      </li>
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/.gopro-yank/</span>snapshots/</span
+                        >
+                        <span class="tree-desc">Dated library snapshots</span>
+                      </li>
+                      <li>
+                        <span class="tree-path"
+                          ><span class="tree-prefix">GoPro/.gopro-yank/</span>recovery/</span
+                        >
+                        <span class="tree-desc">Prior files retained during repair</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <p class="tui-verified">✓ Re-check every saved file anytime with gopro-yank verify.</p>
+                </div>
               </div>
             </div>
           </div>
-          <p class="demo-note">Try it with sample data: <code>gopro-yank --demo</code></p>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer shell">
-      <a class="wordmark" href="/" aria-label="GoPro Yank home">
-        <img src="/favicon.svg" alt="" width="32" height="32" />
-        <span>gopro<span>-yank</span></span>
-      </a>
-      <p>Independent open-source software; not affiliated with GoPro, Inc. Uses undocumented GoPro Cloud endpoints. Made with ♥ by <a href="https://justin.azohra.com">Justin Watts</a>.</p>
-      <nav aria-label="Footer navigation"><a href="https://github.com/azohra/gopro-yank">Source</a><a href="https://github.com/azohra/gopro-yank/releases">All releases</a><a href="https://github.com/azohra/gopro-yank/blob/main/LICENSE">MIT License</a></nav>
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <a class="wordmark" href="/" aria-label="GoPro Yank home">
+          <img src="/favicon.svg" alt="" width="30" height="30" />
+          <span>gopro<span>-yank</span></span>
+        </a>
+        <p class="footer-note">
+          Independent open-source software, not affiliated with GoPro, Inc. Uses undocumented GoPro
+          Cloud endpoints.
+        </p>
+        <nav aria-label="Footer navigation">
+          <a href="https://justin.azohra.com">Justin Watts</a>
+          <a href="https://github.com/azohra/gopro-yank">Source</a>
+          <a href="https://github.com/azohra/gopro-yank/releases">All releases</a>
+          <a href="https://github.com/azohra/gopro-yank/blob/main/LICENSE">MIT License</a>
+        </nav>
+      </div>
     </footer>
   </body>
 </html>
