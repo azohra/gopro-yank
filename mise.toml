@@ -2,15 +2,27 @@
 # The task artifact cache: a task whose inputs are unchanged replays its
 # result instead of running again, on a laptop and on a runner alike.
 experimental = true
+task.source_freshness_hash_contents = true
 
 # Two partitions. Every Go file anywhere is the application, plus the module
-# files and what the release archives carry; the website is www/. A file that
-# belongs to neither does not invalidate either.
+# files, guidance checked by docs_test.go, and what release archives carry;
+# the website is www/.
 [task_config]
 global_inputs = ["mise.toml"]
 
 [task_config.input_groups]
-app = ["**/*.go", "cmd/**", "internal/**", "go.mod", "go.sum", "LICENSE"]
+app = [
+  "**/*.go",
+  "cmd/**",
+  "internal/**",
+  "go.mod",
+  "go.sum",
+  "LICENSE",
+  "README.md",
+  "CONTRIBUTING.md",
+  "docs/brand.md",
+  "www/public/favicon.svg",
+]
 www = ["www/**", "!www/node_modules/**", "!www/dist/**"]
 
 [vars]
@@ -19,6 +31,7 @@ changelog_config = "https://raw.githubusercontent.com/azohra/.github/main/cliff.
 [tools]
 "aqua:orhun/git-cliff" = "2.14.1"
 go = "1.27.1"
+golangci-lint = "2.15.0"
 goreleaser = "2.18.1"
 node = "24"
 wrangler = "4.129.0"
@@ -46,6 +59,7 @@ raw = true
 run = "go run ./cmd/gopro-yank --demo"
 
 [tasks.format]
+description = "Format Go source files"
 outputs = []
 run = "gofmt -w cmd internal"
 
@@ -57,7 +71,7 @@ cache = { enabled = true }
 run = "go build -trimpath -o gopro-yank ./cmd/gopro-yank"
 
 [tasks."check:app"]
-description = "Check formatting, vet, race tests and compilation"
+description = "Check formatting, vet, lint, race tests, and cross-OS builds"
 depends = ["build"]
 sources = ["@group:app"]
 outputs = []
@@ -65,7 +79,10 @@ cache = { enabled = true }
 run = """
 [ -z "$(gofmt -l cmd internal)" ] || { echo 'Run mise run format' >&2; exit 1; }
 go vet ./...
+golangci-lint run ./...
 go test -race ./...
+GOOS=linux GOARCH=amd64 go build ./...
+GOOS=windows GOARCH=amd64 go build ./...
 """
 
 [tasks.changelog]
@@ -108,7 +125,7 @@ cache = { enabled = true }
 run = "npm run build"
 
 [tasks."www:check"]
-description = "Build the website and test the installer"
+description = "Build the website, test installers, and verify deploy bundle"
 dir = "www"
 depends = ["www:build"]
 sources = ["@group:www"]

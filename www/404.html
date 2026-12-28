@@ -5,15 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Not found — GoPro Yank</title>
+    <meta name="theme-color" content="#F4F0E8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1115" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <main class="not-found shell">
-      <img src="/favicon.svg" alt="" width="72" height="72" />
-      <p class="eyebrow">404 · Nothing here</p>
-      <h1>This file did not make the archive.</h1>
-      <a class="button primary" href="/">Return home</a>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="wordmark" href="/" aria-label="GoPro Yank home">
+          <img src="/favicon.svg" alt="" width="34" height="34" />
+          <span>gopro<span>-yank</span></span>
+        </a>
+        <nav aria-label="Main navigation">
+          <a href="https://github.com/azohra/gopro-yank">Source</a>
+          <a class="nav-cta" href="/#install">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="not-found shell">
+      <p class="not-found-code">404</p>
+      <h1>This page is not in the archive.</h1>
+      <p class="lede">The link may be outdated, or the page may have moved.</p>
+      <div class="not-found-actions">
+        <a class="button button-primary" href="/">Return home</a>
+        <a class="button button-secondary" href="https://github.com/azohra/gopro-yank/releases">
+          All releases
+        </a>
+      </div>
     </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <a class="wordmark" href="/" aria-label="GoPro Yank home">
+          <img src="/favicon.svg" alt="" width="30" height="30" />
+          <span>gopro<span>-yank</span></span>
+        </a>
+        <p class="footer-note">
+          Independent open-source software, not affiliated with GoPro, Inc. Uses undocumented GoPro
+          Cloud endpoints.
+        </p>
+        <nav aria-label="Footer navigation">
+          <a href="https://justin.azohra.com">Justin Watts</a>
+          <a href="https://github.com/azohra/gopro-yank">Source</a>
+          <a href="https://github.com/azohra/gopro-yank/releases">All releases</a>
+          <a href="https://github.com/azohra/gopro-yank/blob/main/LICENSE">MIT License</a>
+        </nav>
+      </div>
+    </footer>
   </body>
 </html>

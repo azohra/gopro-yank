@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/logo.svg" width="112" alt="GoPro Yank" />
+  <img src="www/public/favicon.svg" width="112" alt="GoPro Yank" />
   <h1>GoPro Yank</h1>
   <p><strong>Bring your GoPro library home.</strong></p>
   <p>
@@ -9,98 +9,112 @@
   </p>
 </div>
 
-GoPro Yank is a small open-source app for looking through your GoPro cloud
-library, choosing where it should live, and downloading all available
-originals. Every saved file is checked. Nothing is deleted from GoPro.
+GoPro Yank is an open-source app for inspecting your GoPro cloud library,
+choosing where it should live, and downloading all available originals into a
+plain folder. Every saved file is checked with SHA-256. Nothing is deleted from
+GoPro.
 
-## Get going
+## Install
+
+macOS (Apple Silicon) and Linux:
 
 ```sh
 curl -fsSL https://gopro-yank.azohra.com/install.sh | sh && "$HOME/.local/bin/gopro-yank"
 ```
 
-The install script selects the build for your computer, verifies it against the
-published release checksum, and installs `gopro-yank` in `~/.local/bin`.
+Windows (PowerShell):
 
-Prefer Homebrew?
+```powershell
+irm https://gopro-yank.azohra.com/install.ps1 | iex
+```
+
+Each install script selects the build for your computer, checks its SHA-256
+digest against the published `checksums.txt`, installs `gopro-yank`, and opens
+the app.
+
+With Homebrew:
 
 ```sh
 brew install --cask azohra/tools/gopro-yank
 gopro-yank
 ```
 
-That opens the interactive app. It walks you through connecting GoPro, reviewing
-your library, choosing a folder, and confirming the download.
+Running `gopro-yank` opens the interactive app. It walks you through connecting
+GoPro, reviewing your library, choosing a folder, and confirming the download.
 
-Want a harmless tour first? `gopro-yank --demo` uses sample data and no account.
+Want an offline tour first? Run `gopro-yank --demo` to explore with sample data
+and no account.
 
 ![GoPro Yank showing the interactive archive flow](docs/demo.gif)
 
 ## Look first. Download second.
 
 1. Sign in on GoPro's website. GoPro Yank never sees your password.
-2. Browse capture dates, media types, total size, what is already archived, and
+2. Review capture dates, media types, total size, what is already archived, and
    what still needs a manual export.
-3. Choose a folder and confirm the download size.
+3. Choose a folder or external drive and confirm the download size and free
+   space.
 4. GoPro Yank downloads the available originals and checks every saved file.
 
-Stop whenever you like. Completed files stay completed, and the next run picks
-up what remains.
+Stop whenever you like. Completed files stay recorded, canceled downloads do
+not pollute the manifest, and the next run picks up what remains.
 
 ## Just a folder
 
 ```text
 GoPro/
-├── originals/          photos and videos
+├── originals/          dated photos and videos
 └── .gopro-yank/
     ├── report.html     readable offline report
-    ├── manifest.json   archive index
+    ├── manifest.json   archive index (schema v1)
     ├── checksums.sha256
-    ├── snapshots/      dated library lists
+    ├── snapshots/      dated library snapshots
     └── recovery/       prior files kept during repair
 ```
 
 Put it on your computer or an external drive. Move it, copy it, or inspect it
 without GoPro Yank. Your login stays on the computer where you connected it.
 
-To clear the local archive, choose **Delete local archive** in the app and type
-`DELETE`. GoPro Yank removes only the files it recorded. It leaves cloud media,
-unrelated files, and the archive folder alone.
+To clear a local archive, choose **Delete local archive** in the app and type
+`DELETE`. GoPro Yank validates every manifest path before removing anything,
+deletes only the files it recorded, and leaves cloud media, unrelated files,
+and the archive folder untouched.
 
 ## What “complete” means
 
 `DOWNLOADABLE MEDIA EXPORT COMPLETE` means every downloadable original in the
-latest library list is present and has passed its checks.
+latest library snapshot is present and has passed its checks.
 
-GoPro does not publish the camera's original checksums, so GoPro Yank records a
-SHA-256 checksum when each file enters the archive and uses it for later checks.
-GoPro `MultiClipEdit` timelines still need a manual export and remain clearly
-listed as such.
+GoPro does not publish original camera checksums, so GoPro Yank hashes each
+file as it enters the archive and checks against that SHA-256 digest afterward.
+GoPro `MultiClipEdit` timelines cannot be downloaded as originals and remain
+listed for manual export.
 
-## Prefer commands?
+## Command line
 
 ```sh
 gopro-yank library
 gopro-yank archive --out /Volumes/Photos/GoPro
 gopro-yank verify --out /Volumes/Photos/GoPro
+gopro-yank status --out /Volumes/Photos/GoPro
+gopro-yank list --out /Volumes/Photos/GoPro --pending
+gopro-yank report --out /Volumes/Photos/GoPro --open
+gopro-yank skip --out /Volumes/Photos/GoPro --reason "Exported manually" <media-id>
 ```
 
-Run `gopro-yank <command> --help` for options. On a computer without a browser,
-use `gopro-yank login --no-browser`. Environment-based setups can start from
-[`.env.example`](.env.example). The old `pull` command remains an alias for
-`archive` so existing scripts keep working.
+Run `gopro-yank <command> --help` for options. On a machine without a browser,
+use `gopro-yank login --no-browser` (it accepts a raw `gp_access_token` or a
+pasted `Cookie:` header). Environment-based setups can start from
+[`.env.example`](.env.example). The older `pull` command stays as an alias for
+`archive`.
 
-## No Homebrew?
+## Manual downloads
 
-Download the package for your computer from
-[Releases](https://github.com/azohra/gopro-yank/releases) and check it against
-`checksums.txt`. Each package contains one executable and the license; Python
-and Go are not required. macOS builds require Apple Silicon; Linux and Windows
-builds support AMD64 and ARM64. Source downloads are provided by GitHub.
-
-Coming from Python v0? The first archive run can read its records from
-`~/.local/share/gopro-yank/state/`, check the existing files in place, and leave
-the old records untouched.
+Download an archive directly from
+[Releases](https://github.com/azohra/gopro-yank/releases/latest) and verify it
+against `checksums.txt`. Each package contains one standalone executable and
+the license. macOS builds require Apple Silicon; Linux and Windows builds
+support AMD64 and ARM64.
 
 ---
 
