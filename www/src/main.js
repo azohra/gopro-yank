@@ -1,7 +1,7 @@
 const installers = {
   macos: {
     shell: "Terminal",
-    help: "Apple Silicon Macs. Paste into Terminal and press Return.",
+    help: "For Apple Silicon Macs. Paste this command into Terminal and press Return.",
     command:
       'curl -fsSL https://gopro-yank.azohra.com/install.sh | sh && "$HOME/.local/bin/gopro-yank"',
     resultPath: "~/.local/bin",
@@ -12,7 +12,7 @@ const installers = {
   },
   linux: {
     shell: "Terminal",
-    help: "x86_64 and ARM64. Paste into your terminal and press Enter.",
+    help: "For x86_64 and ARM64 Linux. Paste this command into a terminal and press Enter.",
     command:
       'curl -fsSL https://gopro-yank.azohra.com/install.sh | sh && "$HOME/.local/bin/gopro-yank"',
     resultPath: "~/.local/bin",
@@ -23,7 +23,7 @@ const installers = {
   },
   windows: {
     shell: "PowerShell",
-    help: "x86_64 and ARM64. Paste into PowerShell and press Enter.",
+    help: "For x86_64 and ARM64 Windows. Paste this command into PowerShell and press Enter.",
     command: "irm https://gopro-yank.azohra.com/install.ps1 | iex",
     resultPath: "%LOCALAPPDATA%\\Programs\\gopro-yank",
     resultPrefix: "Downloads the Windows build, verifies its SHA-256 checksum, installs to ",

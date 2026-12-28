@@ -34,16 +34,16 @@ CLI always agree.
 - Library inspection never writes to disk or downloads media.
 - Downloads require confirmation in the web UI; cloud media is never deleted.
 - Stopping an archive run safely cancels in-flight work without marking
-  canceled items as failed in `manifest.json`.
+  cancelled items as failed in `manifest.json`.
 - Local deletion validates every manifest path through `archive.SecureJoin`
   before removing anything, preserving unrelated files and the archive root.
 - Credentials stay local with mode `0600`; secret tokens stay out of logs,
   snapshots, fixtures, archive output, and commits.
-- The local web UI binds strictly to `127.0.0.1`, passes a per-session random
+- The local web UI binds to `127.0.0.1`, passes a per-session random
   token in the URL fragment (`#token=`) for `Authorization: Bearer` requests
-  (zero cookies), isolates folder navigation to server-issued directory IDs and
+  (no cookies), isolates folder navigation to server-issued directory IDs and
   `os.OpenRoot`, validates `Host`, `Origin`, and `X-GoPro-Yank` on mutations,
-  and keeps `--demo` completely sandboxed from the host filesystem.
+  and keeps `--demo` sandboxed from the host filesystem.
 - Completion covers downloadable originals; unavailable items remain visible.
 
 Route archive-relative paths through `archive.SecureJoin` and write manifests,

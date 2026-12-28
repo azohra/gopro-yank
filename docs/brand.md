@@ -32,7 +32,7 @@ colour system meeting WCAG AA contrast (`>= 4.5:1`).
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| Ground | `#0B1115` (Night) | `#F4F0E8` (Bone) | Page or terminal background |
+| Ground | `#0B1115` (Night) | `#F4F0E8` (Bone) | Page or app background |
 | Surface | `#131E24` (Night Raised) | `#FAF8F4` (Paper) | Elevated panels and cards |
 | Primary type | `#F4F0E8` (Bone) | `#111A1F` (Ink) | Headings and primary copy |
 | Secondary type | `#8FA7B2` (Cloud) | `#495A63` (Slate) | Supporting copy and metadata |
@@ -47,7 +47,7 @@ and errors (Danger) never become ambiguous.
 
 ## Type and layout
 
-Use a modern monospace for commands, paths, hashes, and terminal output. Use
+Use a modern monospace for commands, paths, and checksums. Use
 the platform sans-serif for headings and prose. Keep all rendered text legible
 (`>= 12px`) and favour generous space, tidy alignment, and visible results over
 decoration.

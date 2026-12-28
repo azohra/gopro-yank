@@ -440,8 +440,8 @@ footer{margin-top:24px;font-size:13px;color:var(--muted)}
 </head>
 <body>
 <main>
-  <div class="kicker">GOPRO YANK / OFFLINE DEMO REPORT</div>
-  <h1>Your GoPro archive, checked.</h1>
+  <div class="kicker">GOPRO YANK · OFFLINE DEMO REPORT</div>
+  <h1>Archive report</h1>
   <p class="muted">Sample report for <code>%s</code>. No local files or cloud accounts were touched.</p>
   <section class="verdict %s">
     <strong>%s</strong>

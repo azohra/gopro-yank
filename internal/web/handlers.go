@@ -436,7 +436,7 @@ func (s *Server) handleLoginToken(w http.ResponseWriter, r *http.Request) {
 			Kind:    "notice",
 			Tone:    "good",
 			Title:   "Connected to GoPro (offline demo)",
-			Message: "Offline demo ignored the pasted value and did not save any credentials.",
+			Message: "Offline demo mode does not save credentials.",
 		}
 		snap := s.snapshotLocked()
 		s.mu.Unlock()
@@ -464,7 +464,7 @@ func (s *Server) handleLoginToken(w http.ResponseWriter, r *http.Request) {
 		Kind:    "notice",
 		Tone:    "good",
 		Title:   "Connected to GoPro",
-		Message: "Login saved on this computer (0600). Inspect your library when ready.",
+		Message: "Login saved on this computer. Inspect your library when ready.",
 	}
 	snap := s.snapshotLocked()
 	s.mu.Unlock()
@@ -734,7 +734,7 @@ func (s *Server) runLiveArchive(ctx context.Context, root, envPath string, clien
 			Kind:    "notice",
 			Tone:    "muted",
 			Title:   "Stopped safely",
-			Message: "Finished files are saved. Start archiving again whenever you want to continue.",
+			Message: "Finished files stay saved. Start archiving again whenever you want to continue.",
 		}
 	case archiveErr != nil && !errors.Is(archiveErr, archsync.ErrArchiveIncomplete):
 		if errors.Is(archiveErr, gopro.ErrAuth) {
