@@ -131,7 +131,7 @@
               <div class="install-meta">
                 <p class="install-result" data-install-result>
                   Downloads the macOS build, verifies its SHA-256 checksum, installs to
-                  <code>~/.local/bin</code>, and opens GoPro Yank.
+                  <code>~/.local/bin</code>, and opens GoPro Yank in your browser.
                 </p>
                 <a
                   class="inspect-link"
@@ -216,9 +216,9 @@
           <div class="showcase-head">
             <h2 id="preview-heading">Inspect before anything downloads</h2>
             <p>
-              GoPro Yank reads your cloud library first, calculates space needed, and shows which
-              items need manual export. Try it offline with sample data:
-              <code>gopro-yank --demo</code>
+              GoPro Yank opens locally in your browser, reads your cloud library first, calculates
+              space needed, and lists items that need manual export. Try it offline with sample
+              data: <code>gopro-yank --demo</code>
             </p>
           </div>
 
@@ -226,7 +226,7 @@
             <div class="terminal-bar">
               <div class="terminal-title">
                 <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="terminal-cmd" data-showcase-title>gopro-yank --demo</span>
+                <span class="terminal-cmd" data-showcase-title>http://127.0.0.1 · GoPro Yank</span>
               </div>
               <div class="view-tabs" role="tablist" aria-label="Product preview view">
                 <button
@@ -263,59 +263,69 @@
                 data-showcase-panel="library"
                 data-active="true"
               >
-                <p class="tui-brand">
-                  <span class="tui-arrow" aria-hidden="true">↓</span> GOPRO YANK
-                  <span class="tui-demo-tag">OFFLINE DEMO</span>
-                </p>
-                <p class="tui-tagline">Bring your GoPro library home.</p>
+                <div class="app-preview-head">
+                  <div>
+                    <p class="tui-brand">
+                      <span class="tui-arrow" aria-hidden="true">↓</span> gopro-yank
+                      <span class="tui-demo-tag">OFFLINE DEMO</span>
+                    </p>
+                    <p class="tui-tagline">
+                      847 originals · 386.0 GB · <code>~/Pictures/GoPro</code>
+                    </p>
+                  </div>
+                  <span class="preview-cta" aria-hidden="true">Archive 531 originals (244.0 GB)</span>
+                </div>
+
+                <div class="preview-metrics">
+                  <div class="preview-metric">
+                    <span class="pm-label">Archived</span>
+                    <strong class="pm-val pm-good">312</strong>
+                    <span class="pm-sub">142.0 GB</span>
+                  </div>
+                  <div class="preview-metric">
+                    <span class="pm-label">Ready to archive</span>
+                    <strong class="pm-val">531</strong>
+                    <span class="pm-sub">244.0 GB</span>
+                  </div>
+                  <div class="preview-metric">
+                    <span class="pm-label">Manual export</span>
+                    <strong class="pm-val pm-warn">4</strong>
+                    <span class="pm-sub">MultiClipEdit</span>
+                  </div>
+                  <div class="preview-metric">
+                    <span class="pm-label">Space available</span>
+                    <strong class="pm-val">412.0 GB</strong>
+                    <span class="pm-sub">Destination drive</span>
+                  </div>
+                </div>
 
                 <div class="tui-box">
-                  <div class="tui-group">
-                    <h3>GOPRO LIBRARY</h3>
-                    <p class="tui-summary">847 originals · 386.0 GB · 2018-06-14 to 2026-07-28</p>
-                    <dl class="tui-list">
-                      <div>
-                        <dt>MultiClipEdit</dt>
-                        <dd>4</dd>
-                      </div>
-                      <div>
-                        <dt>Photo</dt>
-                        <dd>493</dd>
-                      </div>
-                      <div>
-                        <dt>Video</dt>
-                        <dd>350</dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <div class="tui-group">
-                    <h3>ARCHIVE PLAN</h3>
-                    <dl class="tui-list">
-                      <div>
-                        <dt>Already archived</dt>
-                        <dd>312</dd>
-                      </div>
-                      <div>
-                        <dt>Ready to archive</dt>
-                        <dd>531 · 244.0 GB</dd>
-                      </div>
-                      <div>
-                        <dt>Need manual export</dt>
-                        <dd class="tui-warn">4</dd>
-                      </div>
-                      <div>
-                        <dt>Folder</dt>
-                        <dd class="tui-path">~/Pictures/GoPro</dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <p class="tui-verified">✓ Nothing was downloaded.</p>
-                  <p class="tui-keys">
-                    <span><b>enter</b> archive this library</span>
-                    <span><b>e</b> change folder</span>
-                    <span><b>esc</b> back</span>
+                  <h3>LIBRARY ITEMS</h3>
+                  <ul class="preview-rows">
+                    <li>
+                      <span class="pr-file">GX010847.MP4</span>
+                      <span class="pr-meta">2026-07-28 · Video · 1.8 GB</span>
+                      <span class="pr-badge">Ready</span>
+                    </li>
+                    <li>
+                      <span class="pr-file">Coastline Highlight</span>
+                      <span class="pr-meta">2026-07-24 · MultiClipEdit · 318.0 MB</span>
+                      <span class="pr-badge pr-warn">Manual export</span>
+                    </li>
+                    <li>
+                      <span class="pr-file">GX010701.MP4</span>
+                      <span class="pr-meta">2025-09-08 · Video · 1.1 GB</span>
+                      <span class="pr-badge pr-bad">Needs repair</span>
+                    </li>
+                    <li>
+                      <span class="pr-file">GX010612.MP4</span>
+                      <span class="pr-meta">2025-08-19 · Video · 1.5 GB</span>
+                      <span class="pr-badge pr-good">Archived</span>
+                    </li>
+                  </ul>
+                  <p class="tui-verified">
+                    ✓ Nothing downloads until you confirm. Pick any folder or external drive in the
+                    browser.
                   </p>
                 </div>
               </div>

@@ -6,7 +6,7 @@ const installers = {
       'curl -fsSL https://gopro-yank.azohra.com/install.sh | sh && "$HOME/.local/bin/gopro-yank"',
     resultPath: "~/.local/bin",
     resultPrefix: "Downloads the macOS build, verifies its SHA-256 checksum, installs to ",
-    resultSuffix: ", and opens GoPro Yank.",
+    resultSuffix: ", and opens GoPro Yank in your browser.",
     sourceHref: "https://github.com/azohra/gopro-yank/blob/main/www/public/install.sh",
     sourceLabel: "Inspect install.sh",
   },
@@ -17,7 +17,7 @@ const installers = {
       'curl -fsSL https://gopro-yank.azohra.com/install.sh | sh && "$HOME/.local/bin/gopro-yank"',
     resultPath: "~/.local/bin",
     resultPrefix: "Downloads the Linux build, verifies its SHA-256 checksum, installs to ",
-    resultSuffix: ", and opens GoPro Yank.",
+    resultSuffix: ", and opens GoPro Yank in your browser.",
     sourceHref: "https://github.com/azohra/gopro-yank/blob/main/www/public/install.sh",
     sourceLabel: "Inspect install.sh",
   },
@@ -27,14 +27,14 @@ const installers = {
     command: "irm https://gopro-yank.azohra.com/install.ps1 | iex",
     resultPath: "%LOCALAPPDATA%\\Programs\\gopro-yank",
     resultPrefix: "Downloads the Windows build, verifies its SHA-256 checksum, installs to ",
-    resultSuffix: ", and opens GoPro Yank.",
+    resultSuffix: ", and opens GoPro Yank in your browser.",
     sourceHref: "https://github.com/azohra/gopro-yank/blob/main/www/public/install.ps1",
     sourceLabel: "Inspect install.ps1",
   },
 };
 
 const showcaseTitles = {
-  library: "gopro-yank --demo",
+  library: "http://127.0.0.1 · GoPro Yank",
   folder: "~/Pictures/GoPro",
 };
 

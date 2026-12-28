@@ -14,6 +14,7 @@ import (
 
 	"github.com/azohra/gopro-yank/internal/archive"
 	"github.com/azohra/gopro-yank/internal/gopro"
+	"github.com/azohra/gopro-yank/internal/web"
 )
 
 func zipBytes(t *testing.T, files map[string][]byte) []byte {
@@ -43,9 +44,9 @@ func newTestApp(opts ...gopro.Option) (*App, *bytes.Buffer, *bytes.Buffer) {
 		Stderr:        &stderr,
 		Version:       "1.0.0-test",
 		ClientOptions: opts,
-		IsInteractive: func() bool { return false },
+		HasDesktop:    func() bool { return false },
 		OpenURL:       func(string) error { return nil },
-		RunTUI:        func(context.Context, bool) error { return nil },
+		RunUI:         func(context.Context, web.Options) error { return nil },
 	}
 	return app, &stdout, &stderr
 }
@@ -55,7 +56,7 @@ func TestHelpVersionDemoAndUnknownCommands(t *testing.T) {
 	if code := app.Run(context.Background(), []string{"--help"}); code != 0 {
 		t.Fatalf("help exit code = %d", code)
 	}
-	for _, cmd := range []string{"library", "archive", "verify", "status", "list", "report", "skip", "login", "--demo", "--version"} {
+	for _, cmd := range []string{"library", "archive", "verify", "status", "list", "report", "skip", "login", "--demo", "--no-browser", "--port", "--version"} {
 		if !strings.Contains(stdout.String(), cmd) {
 			t.Fatalf("--help missing %q:\n%s", cmd, stdout.String())
 		}
@@ -70,6 +71,17 @@ func TestHelpVersionDemoAndUnknownCommands(t *testing.T) {
 		t.Fatalf("version: code=%d out=%q", code, stdout.String())
 	}
 
+	// Headless bare invocation prints usage and exits 0 without launching UI.
+	var launched bool
+	app.RunUI = func(_ context.Context, _ web.Options) error {
+		launched = true
+		return nil
+	}
+	stdout.Reset()
+	if code := app.Run(context.Background(), nil); code != 0 || launched || !strings.Contains(stdout.String(), "Open the web app in your browser") {
+		t.Fatalf("headless bare invocation: code=%d launched=%v out=%q", code, launched, stdout.String())
+	}
+
 	// Dropped manifest command returns exit code 2.
 	stdout.Reset()
 	stderr.Reset()
@@ -77,22 +89,36 @@ func TestHelpVersionDemoAndUnknownCommands(t *testing.T) {
 		t.Fatalf("manifest should fail with exit code 2, got %d", code)
 	}
 
-	// Non-interactive --demo returns clear error (no fake sleep loop).
-	stdout.Reset()
-	stderr.Reset()
-	if code := app.Run(context.Background(), []string{"--demo"}); code != 1 || !strings.Contains(stderr.String(), "interactive terminal") {
-		t.Fatalf("non-interactive --demo: code=%d err=%q", code, stderr.String())
-	}
-
-	// Interactive --demo calls RunTUI with demo=true.
-	var sawDemo bool
-	app.IsInteractive = func() bool { return true }
-	app.RunTUI = func(_ context.Context, demo bool) error {
-		sawDemo = demo
+	// Explicit --demo --no-browser works even without a desktop session (SSH / CI safe).
+	var gotOpts web.Options
+	app.RunUI = func(_ context.Context, opts web.Options) error {
+		gotOpts = opts
 		return nil
 	}
-	if code := app.Run(context.Background(), []string{"--demo"}); code != 0 || !sawDemo {
-		t.Fatalf("interactive --demo: code=%d sawDemo=%v", code, sawDemo)
+	stdout.Reset()
+	stderr.Reset()
+	if code := app.Run(context.Background(), []string{"--demo", "--no-browser", "--port", "4567", "--out", "/tmp/demo-out"}); code != 0 {
+		t.Fatalf("headless --demo --no-browser failed: code=%d err=%q", code, stderr.String())
+	}
+	if !gotOpts.Demo || !gotOpts.NoBrowser || gotOpts.Port != 4567 || gotOpts.ArchiveRoot != "/tmp/demo-out" {
+		t.Fatalf("unexpected web options: %+v", gotOpts)
+	}
+
+	// Desktop bare invocation launches RunUI with NoBrowser=false.
+	app.HasDesktop = func() bool { return true }
+	gotOpts = web.Options{}
+	if code := app.Run(context.Background(), nil); code != 0 || gotOpts.Demo || gotOpts.NoBrowser {
+		t.Fatalf("desktop bare invocation: code=%d opts=%+v", code, gotOpts)
+	}
+
+	// Invalid port or unknown flag returns exit code 2.
+	stderr.Reset()
+	if code := app.Run(context.Background(), []string{"--port", "70000"}); code != 2 {
+		t.Fatalf("invalid port exit code = %d, want 2", code)
+	}
+	stderr.Reset()
+	if code := app.Run(context.Background(), []string{"--bogus-flag"}); code != 2 {
+		t.Fatalf("unknown UI flag exit code = %d, want 2", code)
 	}
 }
 
