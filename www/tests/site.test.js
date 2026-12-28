@@ -78,13 +78,24 @@ test("built site has zero dead site/public/ references and valid installer GitHu
   assert.equal(foundPs1, true, "expected valid install.ps1 GitHub source URL in built site");
 });
 
+function textContent(html) {
+  let out = "";
+  let inTag = false;
+  for (const ch of html) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
+
 test("index.html and 404.html preserve brand metadata, themes, and navigation", () => {
   const indexHtml = readFileSync(join(distDir, "index.html"), "utf8");
   const notFoundHtml = readFileSync(join(distDir, "404.html"), "utf8");
   const sitemapXml = readFileSync(join(distDir, "sitemap.xml"), "utf8");
   const robotsTxt = readFileSync(join(distDir, "robots.txt"), "utf8");
 
-  const indexText = indexHtml.replace(/<[^>]+>/g, "");
+  const indexText = textContent(indexHtml);
   assert.match(indexHtml, /Bring your GoPro library home\./);
   assert.match(indexHtml, /prefers-color-scheme: light/);
   assert.match(indexHtml, /prefers-color-scheme: dark/);
