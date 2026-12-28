@@ -89,8 +89,8 @@ footer{margin-top:28px;font-size:.9rem;color:var(--muted)}
 </head>
 <body>
 <main>
-  <div class="kicker">GOPRO YANK / ARCHIVE REPORT</div>
-  <h1>Your GoPro archive, checked.</h1>
+  <div class="kicker">GOPRO YANK</div>
+  <h1>Archive report</h1>
   <p class="muted">Generated from <code>.gopro-yank/manifest.json</code>.</p>
 
   <section class="verdict {{.VerdictClass}}">

@@ -184,7 +184,7 @@
       statusLine.className = "setup-headline tone-good";
       subLine.textContent = snap.demo
         ? "Sample library data is active. No network requests are made."
-        : "GoPro session saved locally with 0600 permissions.";
+        : "Your login stays on this computer.";
       accountActions.append(
         makeButton("Refresh library", "btn btn-secondary", () => triggerInspect(), busy),
         makeButton("Switch account", "btn btn-ghost", () => openTokenDialog(true), busy),
@@ -423,7 +423,7 @@
       actions.replaceChildren();
       if (snap.connected) {
         el("library-empty-copy").textContent =
-          "Reading your library is read-only. Nothing downloads until you review the plan and confirm.";
+          "Inspecting your library downloads nothing and changes no files. Review the plan before starting.";
         actions.append(
           makeButton("Inspect library", "btn btn-primary", () => triggerInspect(), busy),
         );
@@ -455,7 +455,8 @@
     const primaryBtn = el("btn-primary-archive");
     primaryBtn.disabled = busy;
     if (inspection.remaining > 0) {
-      primaryBtn.textContent = `Archive ${inspection.remaining} originals (${humanBytes(inspection.remaining_bytes)})`;
+      const noun = inspection.remaining === 1 ? "original" : "originals";
+      primaryBtn.textContent = `Archive ${inspection.remaining} ${noun} (${humanBytes(inspection.remaining_bytes)})`;
       primaryBtn.className = "btn btn-primary";
     } else if (snap.archive && snap.archive.exists) {
       primaryBtn.textContent = "Up to date — check archive";
