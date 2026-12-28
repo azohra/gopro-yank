@@ -39,10 +39,6 @@ func zipBytes(t *testing.T, files map[string][]byte) []byte {
 	return buf.Bytes()
 }
 
-func authCookie(srv *Server) *http.Cookie {
-	return &http.Cookie{Name: sessionCookieName, Value: srv.Token()}
-}
-
 func doReq(t *testing.T, srv *Server, method, target string, body any, authenticated bool) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader io.Reader
@@ -56,7 +52,7 @@ func doReq(t *testing.T, srv *Server, method, target string, body any, authentic
 	req := httptest.NewRequest(method, "http://"+srv.Host()+target, reader)
 	req.Host = srv.Host()
 	if authenticated {
-		req.AddCookie(authCookie(srv))
+		req.Header.Set("Authorization", "Bearer "+srv.Token())
 	}
 	if method == http.MethodPost {
 		req.Header.Set("X-GoPro-Yank", "1")
@@ -156,49 +152,62 @@ func TestFSBrowserAndMkdirValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	reg := newFSRegistry()
+	baseID := reg.registerChain(base)
+
 	// Non-existent child walks up to nearest existing directory.
-	listing, err := listFS(filepath.Join(base, "NotYetCreated"))
+	listing, err := listRegisteredFS(reg, "", filepath.Join(base, "NotYetCreated"))
 	if err != nil {
-		t.Fatalf("listFS failed: %v", err)
+		t.Fatalf("listRegisteredFS failed: %v", err)
 	}
 	if listing.Path != base && listing.Path != func() string { p, _ := filepath.EvalSymlinks(base); return p }() {
-		// Compare cleaned paths (macOS /var -> /private/var tolerance).
 		resolvedBase, _ := filepath.EvalSymlinks(base)
 		resolvedList, _ := filepath.EvalSymlinks(listing.Path)
 		if resolvedBase != resolvedList {
 			t.Fatalf("listing.Path = %q, want %q", listing.Path, base)
 		}
 	}
+	if listing.ID == "" {
+		t.Fatal("expected non-empty listing.ID")
+	}
 	if len(listing.Dirs) != 2 {
 		t.Fatalf("expected 2 non-hidden dirs (no files or dotfiles), got %+v", listing.Dirs)
 	}
-	if listing.Dirs[0].Name != "ExistingArchive" || !listing.Dirs[0].HasArchive {
+	if listing.Dirs[0].Name != "ExistingArchive" || !listing.Dirs[0].HasArchive || listing.Dirs[0].ID == "" {
 		t.Fatalf("expected ExistingArchive with HasArchive=true, got %+v", listing.Dirs[0])
 	}
-	if listing.Dirs[1].Name != "PlainDir" || listing.Dirs[1].HasArchive {
+	if listing.Dirs[1].Name != "PlainDir" || listing.Dirs[1].HasArchive || listing.Dirs[1].ID == "" {
 		t.Fatalf("expected PlainDir with HasArchive=false, got %+v", listing.Dirs[1])
 	}
 	if !listing.FreeKnown {
 		t.Fatal("expected FreeKnown=true")
 	}
 
+	// Unknown ID is rejected.
+	if _, err := listRegisteredFS(reg, "dir-999999", base); err == nil {
+		t.Fatal("expected unknown folder ID to be rejected")
+	}
+
 	// Valid mkdir.
-	created, err := mkdirFS(base, "Trip 2026")
+	createdID, created, err := mkdirRegisteredFS(reg, baseID, "Trip 2026")
 	if err != nil {
-		t.Fatalf("mkdirFS valid failed: %v", err)
+		t.Fatalf("mkdirRegisteredFS valid failed: %v", err)
+	}
+	if createdID == "" {
+		t.Fatal("expected non-empty createdID")
 	}
 	if info, statErr := os.Stat(created); statErr != nil || !info.IsDir() {
 		t.Fatalf("created directory missing: %v", statErr)
 	}
 
 	// Invalid mkdir names must all be rejected.
-	for _, bad := range []string{"", ".", "..", "a/b", `a\b`, " lead", "trail ", "bad\x00name", "bad\nname"} {
-		if _, err := mkdirFS(base, bad); err == nil {
-			t.Fatalf("mkdirFS(%q) unexpectedly succeeded", bad)
+	for _, bad := range []string{"", ".", "..", "a..b", "a/b", `a\b`, " lead", "trail ", "bad\x00name", "bad\nname"} {
+		if _, _, err := mkdirRegisteredFS(reg, baseID, bad); err == nil {
+			t.Fatalf("mkdirRegisteredFS(%q) unexpectedly succeeded", bad)
 		}
 	}
-	if _, err := mkdirFS(filepath.Join(base, "does-not-exist"), "child"); err == nil {
-		t.Fatal("mkdirFS should reject non-existent parent")
+	if _, _, err := mkdirRegisteredFS(reg, "dir-unknown", "child"); err == nil {
+		t.Fatal("mkdirRegisteredFS should reject unknown parent ID")
 	}
 }
 
@@ -213,20 +222,13 @@ func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
 		t.Fatalf("server must bind to 127.0.0.1, got %q", srv.Host())
 	}
 
-	// 1. Bad token returns 401.
-	rec := doReq(t, srv, http.MethodGet, "/?token=wrong", nil, false)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("wrong token status = %d, want 401", rec.Code)
+	// 1. LaunchURL carries fragment token (never sent over HTTP; no cookies set).
+	if !strings.HasPrefix(srv.LaunchURL(), "http://127.0.0.1:") || !strings.Contains(srv.LaunchURL(), "/#token="+srv.Token()) {
+		t.Fatalf("unexpected LaunchURL: %q", srv.LaunchURL())
 	}
-
-	// 2. Good token sets HttpOnly SameSite=Strict cookie and redirects 303 -> /.
-	rec = doReq(t, srv, http.MethodGet, "/?token="+srv.Token(), nil, false)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
-		t.Fatalf("token handshake: code=%d loc=%q", rec.Code, rec.Header().Get("Location"))
-	}
-	cookies := rec.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Name != sessionCookieName || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
-		t.Fatalf("unexpected session cookie: %+v", cookies)
+	rec := doReq(t, srv, http.MethodGet, "/", nil, false)
+	if rec.Code != http.StatusOK || len(rec.Result().Cookies()) != 0 {
+		t.Fatalf("root GET: code=%d cookies=%+v", rec.Code, rec.Result().Cookies())
 	}
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
 		rec.Header().Get("X-Frame-Options") != "DENY" ||
@@ -235,18 +237,28 @@ func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
 		t.Fatalf("missing security headers: %+v", rec.Header())
 	}
 
-	// 3. /api/* and /report require session cookie.
-	for _, endpoint := range []string{"/api/state", "/api/events", "/api/fs", "/report"} {
+	// 2. /api/* requires Authorization: Bearer <token>.
+	for _, endpoint := range []string{"/api/state", "/api/events", "/api/fs", "/api/report"} {
 		r := doReq(t, srv, http.MethodGet, endpoint, nil, false)
 		if r.Code != http.StatusUnauthorized {
 			t.Fatalf("unauthenticated GET %s = %d, want 401", endpoint, r.Code)
 		}
 	}
 
+	// 3. Wrong bearer token rejected with 401.
+	badTokReq := httptest.NewRequest(http.MethodGet, "http://"+srv.Host()+"/api/state", nil)
+	badTokReq.Host = srv.Host()
+	badTokReq.Header.Set("Authorization", "Bearer wrong")
+	badTokRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(badTokRec, badTokReq)
+	if badTokRec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong bearer token status = %d, want 401", badTokRec.Code)
+	}
+
 	// 4. DNS rebinding host rejected with 403.
 	rebindReq := httptest.NewRequest(http.MethodGet, "http://evil.local/api/state", nil)
 	rebindReq.Host = "evil.local"
-	rebindReq.AddCookie(authCookie(srv))
+	rebindReq.Header.Set("Authorization", "Bearer "+srv.Token())
 	rebindRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rebindRec, rebindReq)
 	if rebindRec.Code != http.StatusForbidden {
@@ -256,7 +268,7 @@ func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
 	// 5. POST without X-GoPro-Yank rejected with 403.
 	noHdrReq := httptest.NewRequest(http.MethodPost, "http://"+srv.Host()+"/api/inspect", nil)
 	noHdrReq.Host = srv.Host()
-	noHdrReq.AddCookie(authCookie(srv))
+	noHdrReq.Header.Set("Authorization", "Bearer "+srv.Token())
 	noHdrRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(noHdrRec, noHdrReq)
 	if noHdrRec.Code != http.StatusForbidden {
@@ -266,7 +278,7 @@ func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
 	// 6. POST with wrong Origin rejected with 403.
 	badOrigReq := httptest.NewRequest(http.MethodPost, "http://"+srv.Host()+"/api/inspect", nil)
 	badOrigReq.Host = srv.Host()
-	badOrigReq.AddCookie(authCookie(srv))
+	badOrigReq.Header.Set("Authorization", "Bearer "+srv.Token())
 	badOrigReq.Header.Set("X-GoPro-Yank", "1")
 	badOrigReq.Header.Set("Origin", "http://evil.example")
 	badOrigRec := httptest.NewRecorder()
@@ -333,28 +345,57 @@ func TestDemoModeSandboxEndToEnd(t *testing.T) {
 	}
 
 	// Demo report HTML works.
-	repRec := doReq(t, srv, http.MethodGet, "/report", nil, true)
+	repRec := doReq(t, srv, http.MethodGet, "/api/report", nil, true)
 	if repRec.Code != http.StatusOK || !strings.Contains(repRec.Body.String(), "OFFLINE DEMO REPORT") {
 		t.Fatalf("demo report failed: code=%d", repRec.Code)
 	}
 
-	// Demo FS browse & in-memory mkdir.
-	fsRec := doReq(t, srv, http.MethodGet, "/api/fs?path=/Volumes/LaCie%204TB", nil, true)
+	// Demo FS browse & in-memory mkdir using server-issued directory IDs.
+	initFSRec := doReq(t, srv, http.MethodGet, "/api/fs", nil, true)
+	if initFSRec.Code != http.StatusOK {
+		t.Fatalf("demo initial fs failed: %d", initFSRec.Code)
+	}
+	var initFS FSListing
+	if err := json.Unmarshal(initFSRec.Body.Bytes(), &initFS); err != nil {
+		t.Fatal(err)
+	}
+	var lacieID string
+	for _, vol := range initFS.Volumes {
+		if vol.Path == "/Volumes/LaCie 4TB" {
+			lacieID = vol.ID
+		}
+	}
+	if lacieID == "" {
+		t.Fatalf("expected LaCie 4TB volume ID in %+v", initFS.Volumes)
+	}
+	fsRec := doReq(t, srv, http.MethodGet, "/api/fs?id="+lacieID, nil, true)
 	if fsRec.Code != http.StatusOK || !strings.Contains(fsRec.Body.String(), "GoPro") {
 		t.Fatalf("demo fs browse failed: %d %s", fsRec.Code, fsRec.Body.String())
 	}
+	var lacieListing FSListing
+	_ = json.Unmarshal(fsRec.Body.Bytes(), &lacieListing)
+	var externalGoProID string
+	for _, d := range lacieListing.Dirs {
+		if d.Path == demoExternalRoot {
+			externalGoProID = d.ID
+		}
+	}
+	if externalGoProID == "" {
+		t.Fatalf("expected %s dir ID in %+v", demoExternalRoot, lacieListing.Dirs)
+	}
+
 	mkRec := doReq(t, srv, http.MethodPost, "/api/fs/mkdir", map[string]string{
-		"parent": "/Volumes/LaCie 4TB",
-		"name":   "Summer2026",
+		"parent_id": lacieID,
+		"name":      "Summer2026",
 	}, true)
 	if mkRec.Code != http.StatusOK || !strings.Contains(mkRec.Body.String(), "/Volumes/LaCie 4TB/Summer2026") {
 		t.Fatalf("demo mkdir failed: %d %s", mkRec.Code, mkRec.Body.String())
 	}
 
 	// Switch demo folder to fresh external drive -> replans to 0 archived.
-	fldRec := doReq(t, srv, http.MethodPost, "/api/folder", map[string]string{"path": demoExternalRoot}, true)
+	fldRec := doReq(t, srv, http.MethodPost, "/api/folder", map[string]string{"id": externalGoProID}, true)
 	if fldRec.Code != http.StatusOK {
-		t.Fatalf("demo folder switch failed: %d", fldRec.Code)
+		t.Fatalf("demo folder switch failed: %d %s", fldRec.Code, fldRec.Body.String())
 	}
 	_ = json.Unmarshal(fldRec.Body.Bytes(), &snap)
 	if snap.Archive.Exists || snap.Inspection.Archived != 0 || snap.Inspection.Remaining != 843 {
@@ -486,29 +527,23 @@ func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
 		serveDone <- srv.Serve(ctx)
 	}()
 
-	client := &http.Client{
-		Timeout: 5 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := &http.Client{Timeout: 5 * time.Second}
 
-	// Authenticate over real TCP using LaunchURL.
-	resp, err := client.Get(srv.LaunchURL())
+	// Serve index over real TCP (no cookie set).
+	resp, err := client.Get(srv.BaseURL() + "/")
 	if err != nil {
-		t.Fatalf("launch GET failed: %v", err)
+		t.Fatalf("root GET failed: %v", err)
 	}
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther || len(resp.Cookies()) == 0 {
-		t.Fatalf("unexpected launch response: status=%d cookies=%v", resp.StatusCode, resp.Cookies())
+	if resp.StatusCode != http.StatusOK || len(resp.Cookies()) != 0 {
+		t.Fatalf("unexpected root response: status=%d cookies=%v", resp.StatusCode, resp.Cookies())
 	}
-	sessionCookie := resp.Cookies()[0]
 
-	// Open real SSE stream and verify initial state event arrives.
+	// Open real SSE stream using Authorization: Bearer and verify initial state event arrives.
 	sseCtx, sseCancel := context.WithCancel(context.Background())
 	defer sseCancel()
 	sseReq, _ := http.NewRequestWithContext(sseCtx, http.MethodGet, srv.BaseURL()+"/api/events", nil)
-	sseReq.AddCookie(sessionCookie)
+	sseReq.Header.Set("Authorization", "Bearer "+srv.Token())
 	sseResp, err := http.DefaultClient.Do(sseReq)
 	if err != nil {
 		t.Fatalf("SSE connect failed: %v", err)
@@ -548,8 +583,8 @@ func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
 	if snap.Banner == nil || snap.Banner.Title != "MEDIA EXPORT NEEDS ATTENTION" || !snap.Banner.HasReport {
 		t.Fatalf("unexpected live archive banner: %+v", snap.Banner)
 	}
-	if rep := doReq(t, srv, http.MethodGet, "/report", nil, true); rep.Code != http.StatusOK || !strings.Contains(rep.Body.String(), "MEDIA EXPORT NEEDS ATTENTION") {
-		t.Fatalf("live /report failed: code=%d", rep.Code)
+	if rep := doReq(t, srv, http.MethodGet, "/api/report", nil, true); rep.Code != http.StatusOK || !strings.Contains(rep.Body.String(), "MEDIA EXPORT NEEDS ATTENTION") {
+		t.Fatalf("live /api/report failed: code=%d", rep.Code)
 	}
 
 	// 4. Skip missing-2 -> archive verify now passes cleanly!
@@ -592,7 +627,7 @@ func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
 
 	// 7. Quit triggers graceful shutdown cleanly even while SSE connection is open.
 	quitReq, _ := http.NewRequest(http.MethodPost, srv.BaseURL()+"/api/quit", nil)
-	quitReq.AddCookie(sessionCookie)
+	quitReq.Header.Set("Authorization", "Bearer "+srv.Token())
 	quitReq.Header.Set("X-GoPro-Yank", "1")
 	quitReq.Header.Set("Origin", srv.BaseURL())
 	quitResp, err := client.Do(quitReq)
@@ -636,7 +671,7 @@ func TestStopCancellationBusyConflictAndLiveFSHandlers(t *testing.T) {
 	if r := doReq(t, demoSrv, http.MethodPost, "/api/verify", map[string]bool{}, true); r.Code != http.StatusConflict {
 		t.Fatalf("busy verify = %d, want 409", r.Code)
 	}
-	if r := doReq(t, demoSrv, http.MethodPost, "/api/folder", map[string]string{"path": "~/Pictures"}, true); r.Code != http.StatusConflict {
+	if r := doReq(t, demoSrv, http.MethodPost, "/api/folder", map[string]string{"id": "demo-1"}, true); r.Code != http.StatusConflict {
 		t.Fatalf("busy folder = %d, want 409", r.Code)
 	}
 	// Stop safely cancels archive cleanly.
@@ -674,16 +709,27 @@ func TestStopCancellationBusyConflictAndLiveFSHandlers(t *testing.T) {
 		t.Fatal("expected initial Connected=true from saved credentials")
 	}
 
-	// Live /api/fs and /api/fs/mkdir.
-	if r := doReq(t, liveSrv, http.MethodGet, "/api/fs?path="+base, nil, true); r.Code != http.StatusOK {
-		t.Fatalf("live /api/fs = %d %s", r.Code, r.Body.String())
+	// Live /api/fs and /api/fs/mkdir using server-issued IDs.
+	fsRec := doReq(t, liveSrv, http.MethodGet, "/api/fs", nil, true)
+	if fsRec.Code != http.StatusOK {
+		t.Fatalf("live /api/fs = %d %s", fsRec.Code, fsRec.Body.String())
 	}
-	if r := doReq(t, liveSrv, http.MethodPost, "/api/fs/mkdir", map[string]string{"parent": base, "name": "Camera"}, true); r.Code != http.StatusOK {
-		t.Fatalf("live /api/fs/mkdir = %d %s", r.Code, r.Body.String())
+	var baseListing FSListing
+	if err := json.Unmarshal(fsRec.Body.Bytes(), &baseListing); err != nil {
+		t.Fatal(err)
 	}
-	// Live /api/folder switches archive root cleanly.
-	newRoot := filepath.Join(base, "Camera")
-	if r := doReq(t, liveSrv, http.MethodPost, "/api/folder", map[string]string{"path": newRoot}, true); r.Code != http.StatusOK {
+	mkRec := doReq(t, liveSrv, http.MethodPost, "/api/fs/mkdir", map[string]string{"parent_id": baseListing.ID, "name": "Camera"}, true)
+	if mkRec.Code != http.StatusOK {
+		t.Fatalf("live /api/fs/mkdir = %d %s", mkRec.Code, mkRec.Body.String())
+	}
+	var mkResp struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(mkRec.Body.Bytes(), &mkResp); err != nil {
+		t.Fatal(err)
+	}
+	// Live /api/folder switches archive root cleanly via server-issued ID.
+	if r := doReq(t, liveSrv, http.MethodPost, "/api/folder", map[string]string{"id": mkResp.ID}, true); r.Code != http.StatusOK {
 		t.Fatalf("live /api/folder = %d %s", r.Code, r.Body.String())
 	}
 	// Live /api/archive encountering 401 resets connected=false.

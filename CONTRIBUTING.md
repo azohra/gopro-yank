@@ -39,10 +39,11 @@ CLI always agree.
   before removing anything, preserving unrelated files and the archive root.
 - Credentials stay local with mode `0600`; secret tokens stay out of logs,
   snapshots, fixtures, archive output, and commits.
-- The local web UI binds strictly to `127.0.0.1`, exchanges a per-session
-  random token into an `HttpOnly; SameSite=Strict` cookie, validates `Host`,
-  `Origin`, and `X-GoPro-Yank` on mutations, and keeps `--demo` completely
-  sandboxed from the host filesystem.
+- The local web UI binds strictly to `127.0.0.1`, passes a per-session random
+  token in the URL fragment (`#token=`) for `Authorization: Bearer` requests
+  (zero cookies), isolates folder navigation to server-issued directory IDs and
+  `os.OpenRoot`, validates `Host`, `Origin`, and `X-GoPro-Yank` on mutations,
+  and keeps `--demo` completely sandboxed from the host filesystem.
 - Completion covers downloadable originals; unavailable items remain visible.
 
 Route archive-relative paths through `archive.SecureJoin` and write manifests,

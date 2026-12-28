@@ -33,6 +33,25 @@ type demoSandbox struct {
 	dirs          map[string][]string
 	skippedReason map[string]string
 	stepDelayMS   int
+	idToPath      map[string]string
+	pathToID      map[string]string
+	nextID        int
+}
+
+func (d *demoSandbox) registerDemoPath(p string) string {
+	if id, ok := d.pathToID[p]; ok {
+		return id
+	}
+	d.nextID++
+	id := fmt.Sprintf("demo-%d", d.nextID)
+	d.idToPath[id] = p
+	d.pathToID[p] = id
+	return id
+}
+
+func (d *demoSandbox) resolveDemoID(id string) (string, bool) {
+	p, ok := d.idToPath[id]
+	return p, ok
 }
 
 func newDemoSandbox() *demoSandbox {
@@ -60,6 +79,11 @@ func newDemoSandbox() *demoSandbox {
 		},
 		skippedReason: map[string]string{},
 		stepDelayMS:   120,
+		idToPath:      map[string]string{},
+		pathToID:      map[string]string{},
+	}
+	for _, p := range []string{"~", "~/Desktop", "~/Documents", "~/Movies", "~/Pictures", demoDefaultRoot, "/Volumes/LaCie 4TB", demoExternalRoot} {
+		d.registerDemoPath(p)
 	}
 	return d
 }
@@ -215,35 +239,14 @@ func (d *demoSandbox) archiveInfo() ArchiveInfo {
 	}
 }
 
-func (d *demoSandbox) normalizePath(raw string) (string, error) {
-	p := strings.TrimSpace(raw)
-	if p == "" {
-		return "", errors.New("archive folder cannot be empty")
-	}
-	p = strings.ReplaceAll(p, `\`, "/")
-	if p == "~" || strings.HasPrefix(p, "~/") {
-		tail := strings.TrimPrefix(p, "~")
-		cleaned := path.Clean("/" + tail)
-		if cleaned == "/" {
-			return "~", nil
-		}
-		return "~" + cleaned, nil
-	}
-	if !strings.HasPrefix(p, "/") {
-		p = "~/" + p
-		return d.normalizePath(p)
-	}
-	return path.Clean(p), nil
-}
-
-func (d *demoSandbox) listFS(requested string) (FSListing, error) {
+func (d *demoSandbox) listFS(id string) (FSListing, error) {
 	target := d.root
-	if strings.TrimSpace(requested) != "" {
-		var err error
-		target, err = d.normalizePath(requested)
-		if err != nil {
-			return FSListing{}, err
+	if strings.TrimSpace(id) != "" {
+		resolved, ok := d.resolveDemoID(id)
+		if !ok {
+			return FSListing{}, errors.New("unknown folder")
 		}
+		target = resolved
 	}
 	// Walk up to nearest existing simulated directory.
 	for {
@@ -268,19 +271,28 @@ func (d *demoSandbox) listFS(requested string) (FSListing, error) {
 		childPath := demoJoinPath(target, name)
 		st := d.folders[childPath]
 		entries = append(entries, DirEntry{
+			ID:         d.registerDemoPath(childPath),
 			Name:       name,
 			Path:       childPath,
 			HasArchive: st != nil && st.exists,
 		})
 	}
 
+	parent := demoParentPath(target)
+	parentID := ""
+	if parent != "" {
+		parentID = d.registerDemoPath(parent)
+	}
+
 	return FSListing{
-		Path:   target,
-		Parent: demoParentPath(target),
+		ID:       d.registerDemoPath(target),
+		Path:     target,
+		ParentID: parentID,
+		Parent:   parent,
 		Volumes: []VolumeInfo{
-			{Name: "Home", Path: "~", FreeBytes: 412 * demoGiB, FreeKnown: true},
-			{Name: "Pictures", Path: "~/Pictures", FreeBytes: 412 * demoGiB, FreeKnown: true},
-			{Name: "LaCie 4TB", Path: "/Volumes/LaCie 4TB", FreeBytes: 2810 * demoGiB, FreeKnown: true},
+			{ID: d.registerDemoPath("~"), Name: "Home", Path: "~", FreeBytes: 412 * demoGiB, FreeKnown: true},
+			{ID: d.registerDemoPath("~/Pictures"), Name: "Pictures", Path: "~/Pictures", FreeBytes: 412 * demoGiB, FreeKnown: true},
+			{ID: d.registerDemoPath("/Volumes/LaCie 4TB"), Name: "LaCie 4TB", Path: "/Volumes/LaCie 4TB", FreeBytes: 2810 * demoGiB, FreeKnown: true},
 		},
 		Dirs:      entries,
 		FreeBytes: d.freeBytesFor(target),
@@ -288,27 +300,27 @@ func (d *demoSandbox) listFS(requested string) (FSListing, error) {
 	}, nil
 }
 
-func (d *demoSandbox) mkdirFS(parentRaw, name string) (string, error) {
+func (d *demoSandbox) mkdirFS(parentID, name string) (string, string, error) {
 	if err := validateDirName(name); err != nil {
-		return "", err
+		return "", "", err
 	}
-	parent, err := d.normalizePath(parentRaw)
-	if err != nil {
-		return "", err
+	parent, ok := d.resolveDemoID(parentID)
+	if !ok {
+		return "", "", errors.New("parent folder does not exist")
 	}
 	children, ok := d.dirs[parent]
 	if !ok {
-		return "", errors.New("parent folder does not exist")
+		return "", "", errors.New("parent folder does not exist")
 	}
 	for _, existing := range children {
 		if strings.EqualFold(existing, name) {
-			return "", errors.New("folder already exists")
+			return "", "", errors.New("folder already exists")
 		}
 	}
 	child := demoJoinPath(parent, name)
 	d.dirs[parent] = append(children, name)
 	d.dirs[child] = []string{}
-	return child, nil
+	return d.registerDemoPath(child), child, nil
 }
 
 func (d *demoSandbox) skipItem(id, reason string) error {

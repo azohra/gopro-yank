@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,22 +46,6 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	if r.URL.Query().Has("token") {
-		provided := r.URL.Query().Get("token")
-		if subtle.ConstantTimeCompare([]byte(provided), []byte(s.token)) != 1 {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{
-			Name:     sessionCookieName,
-			Value:    s.token,
-			Path:     "/",
-			HttpOnly: true,
-			SameSite: http.SameSiteStrictMode,
-		})
-		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 
@@ -202,10 +185,10 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	requested := r.URL.Query().Get("path")
+	dirID := strings.TrimSpace(r.URL.Query().Get("id"))
 	if s.demoMode {
 		s.mu.Lock()
-		listing, err := s.demo.listFS(requested)
+		listing, err := s.demo.listFS(dirID)
 		s.mu.Unlock()
 		if err != nil {
 			writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -214,7 +197,10 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, listing)
 		return
 	}
-	listing, err := listFS(requested)
+	s.mu.Lock()
+	defaultRoot := s.archiveRoot
+	s.mu.Unlock()
+	listing, err := listRegisteredFS(s.fsReg, dirID, defaultRoot)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
@@ -228,8 +214,8 @@ func (s *Server) handleFSMkdir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Parent string `json:"parent"`
-		Name   string `json:"name"`
+		ParentID string `json:"parent_id"`
+		Name     string `json:"name"`
 	}
 	if err := decodeJSON(w, r, &req, false); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON request")
@@ -237,31 +223,34 @@ func (s *Server) handleFSMkdir(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.demoMode {
 		s.mu.Lock()
-		created, err := s.demo.mkdirFS(req.Parent, req.Name)
+		createdID, createdPath, err := s.demo.mkdirFS(req.ParentID, req.Name)
 		var listing FSListing
 		if err == nil {
-			listing, err = s.demo.listFS(created)
+			listing, err = s.demo.listFS(createdID)
 		}
 		s.mu.Unlock()
 		if err != nil {
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"path": created, "listing": listing})
+		writeJSON(w, http.StatusOK, map[string]any{"id": createdID, "path": createdPath, "listing": listing})
 		return
 	}
 
-	created, err := mkdirFS(req.Parent, req.Name)
+	createdID, createdPath, err := mkdirRegisteredFS(s.fsReg, req.ParentID, req.Name)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	listing, err := listFS(created)
+	s.mu.Lock()
+	defaultRoot := s.archiveRoot
+	s.mu.Unlock()
+	listing, err := listRegisteredFS(s.fsReg, createdID, defaultRoot)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"path": created, "listing": listing})
+	writeJSON(w, http.StatusOK, map[string]any{"id": createdID, "path": createdPath, "listing": listing})
 }
 
 func (s *Server) handleFolder(w http.ResponseWriter, r *http.Request) {
@@ -270,7 +259,7 @@ func (s *Server) handleFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Path string `json:"path"`
+		ID string `json:"id"`
 	}
 	if err := decodeJSON(w, r, &req, false); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON request")
@@ -285,10 +274,10 @@ func (s *Server) handleFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.demoMode {
-		normalized, err := s.demo.normalizePath(req.Path)
-		if err != nil {
+		normalized, ok := s.demo.resolveDemoID(req.ID)
+		if !ok {
 			s.mu.Unlock()
-			writeJSONError(w, http.StatusBadRequest, err.Error())
+			writeJSONError(w, http.StatusBadRequest, "unknown folder")
 			return
 		}
 		s.demo.root = normalized
@@ -304,10 +293,10 @@ func (s *Server) handleFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	root, err := normalizeArchivePath(req.Path)
-	if err != nil {
+	root, ok := s.fsReg.resolve(req.ID)
+	if !ok {
 		s.mu.Unlock()
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeJSONError(w, http.StatusBadRequest, "unknown folder")
 		return
 	}
 	var replanned *archsync.LibraryInspection

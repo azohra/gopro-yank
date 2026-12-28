@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/azohra/gopro-yank/internal/archive"
@@ -14,6 +16,7 @@ import (
 
 // VolumeInfo describes a quick-jump folder or mounted drive.
 type VolumeInfo struct {
+	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Path      string `json:"path"`
 	FreeBytes int64  `json:"free_bytes"`
@@ -22,6 +25,7 @@ type VolumeInfo struct {
 
 // DirEntry describes one child directory returned by the read-only folder browser.
 type DirEntry struct {
+	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Path       string `json:"path"`
 	HasArchive bool   `json:"has_archive"`
@@ -29,12 +33,78 @@ type DirEntry struct {
 
 // FSListing is the JSON response for GET /api/fs.
 type FSListing struct {
+	ID        string       `json:"id"`
 	Path      string       `json:"path"`
+	ParentID  string       `json:"parent_id"`
 	Parent    string       `json:"parent"`
 	Volumes   []VolumeInfo `json:"volumes"`
 	Dirs      []DirEntry   `json:"dirs"`
 	FreeBytes int64        `json:"free_bytes"`
 	FreeKnown bool         `json:"free_known"`
+}
+
+// fsRegistry maps opaque server-issued directory IDs to server-discovered paths
+// so raw HTTP input never reaches filesystem operations.
+type fsRegistry struct {
+	mu       sync.Mutex
+	nextID   int
+	idToPath map[string]string
+	pathToID map[string]string
+}
+
+func newFSRegistry() *fsRegistry {
+	return &fsRegistry{
+		idToPath: map[string]string{},
+		pathToID: map[string]string{},
+	}
+}
+
+func (r *fsRegistry) register(p string) string {
+	clean := filepath.Clean(p)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id, ok := r.pathToID[clean]; ok {
+		return id
+	}
+	r.nextID++
+	id := "dir-" + strconv.Itoa(r.nextID)
+	r.idToPath[id] = clean
+	r.pathToID[clean] = id
+	return id
+}
+
+func (r *fsRegistry) registerChain(p string) string {
+	clean := filepath.Clean(p)
+	top := r.register(clean)
+	cur := clean
+	for {
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		r.register(parent)
+		cur = parent
+	}
+	return top
+}
+
+func (r *fsRegistry) resolve(id string) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.idToPath[id]
+	return p, ok
+}
+
+func (r *fsRegistry) seed(archiveRoot string) {
+	if resolved, err := nearestExistingDirectory(archiveRoot); err == nil {
+		r.registerChain(resolved)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		r.registerChain(home)
+	}
+	for _, vol := range listVolumes() {
+		r.registerChain(vol.Path)
+	}
 }
 
 func normalizeArchivePath(value string) (string, error) {
@@ -64,10 +134,10 @@ func validateDirName(name string) error {
 	if strings.TrimSpace(name) != name {
 		return errors.New("folder name cannot have leading or trailing spaces")
 	}
-	if name == "." || name == ".." {
-		return errors.New("folder name cannot be '.' or '..'")
+	if name == "." || name == ".." || strings.Contains(name, "..") {
+		return errors.New("folder name cannot contain '..'")
 	}
-	if strings.ContainsAny(name, `/\`) {
+	if strings.ContainsAny(name, `/\`) || filepath.Base(name) != name {
 		return errors.New("folder name cannot contain path separators")
 	}
 	for _, r := range name {
@@ -78,9 +148,8 @@ func validateDirName(name string) error {
 	return nil
 }
 
-func dirHasArchive(dir string) bool {
-	manifest := filepath.Join(dir, archive.ControlName, "manifest.json")
-	info, err := os.Stat(manifest)
+func dirHasArchiveInRoot(root *os.Root, childName string) bool {
+	info, err := root.Stat(childName + "/" + archive.ControlName + "/manifest.json")
 	return err == nil && !info.IsDir()
 }
 
@@ -110,29 +179,45 @@ func nearestExistingDirectory(target string) (string, error) {
 	}
 }
 
-func listFS(requested string) (FSListing, error) {
-	var target string
-	var err error
-	if strings.TrimSpace(requested) == "" {
-		target, err = os.UserHomeDir()
-		if err != nil || target == "" {
-			target = string(filepath.Separator)
+func listRegisteredFS(reg *fsRegistry, id, defaultRoot string) (FSListing, error) {
+	var resolved string
+	if strings.TrimSpace(id) == "" {
+		start := defaultRoot
+		if strings.TrimSpace(start) == "" {
+			if home, err := os.UserHomeDir(); err == nil && home != "" {
+				start = home
+			} else {
+				start = string(filepath.Separator)
+			}
 		}
-	} else {
-		target, err = normalizeArchivePath(requested)
+		var err error
+		resolved, err = nearestExistingDirectory(start)
 		if err != nil {
 			return FSListing{}, err
 		}
-	}
-
-	resolved, err := nearestExistingDirectory(target)
-	if err != nil {
-		return FSListing{}, err
+		reg.registerChain(resolved)
+	} else {
+		var ok bool
+		resolved, ok = reg.resolve(id)
+		if !ok {
+			return FSListing{}, errors.New("unknown folder")
+		}
+		var err error
+		resolved, err = nearestExistingDirectory(resolved)
+		if err != nil {
+			return FSListing{}, err
+		}
+		reg.registerChain(resolved)
 	}
 
 	entries, err := os.ReadDir(resolved)
 	if err != nil {
 		return FSListing{}, err
+	}
+
+	root, rootErr := os.OpenRoot(resolved)
+	if rootErr == nil {
+		defer func() { _ = root.Close() }()
 	}
 
 	dirs := make([]DirEntry, 0, len(entries))
@@ -151,10 +236,15 @@ func listFS(requested string) (FSListing, error) {
 		if !isDir {
 			continue
 		}
+		hasArchive := false
+		if root != nil {
+			hasArchive = dirHasArchiveInRoot(root, name)
+		}
 		dirs = append(dirs, DirEntry{
+			ID:         reg.register(childPath),
 			Name:       name,
 			Path:       childPath,
-			HasArchive: dirHasArchive(childPath),
+			HasArchive: hasArchive,
 		})
 	}
 
@@ -168,43 +258,60 @@ func listFS(requested string) (FSListing, error) {
 	})
 
 	parent := filepath.Dir(resolved)
+	parentID := ""
 	if parent == resolved {
 		parent = ""
+	} else {
+		parentID = reg.registerChain(parent)
 	}
+
+	volumes := listVolumes()
+	for i := range volumes {
+		volumes[i].ID = reg.registerChain(volumes[i].Path)
+	}
+
 	freeBytes, freeKnown := archive.FreeDiskBytes(resolved)
 
 	return FSListing{
+		ID:        reg.register(resolved),
 		Path:      resolved,
+		ParentID:  parentID,
 		Parent:    parent,
-		Volumes:   listVolumes(),
+		Volumes:   volumes,
 		Dirs:      dirs,
 		FreeBytes: freeBytes,
 		FreeKnown: freeKnown,
 	}, nil
 }
 
-func mkdirFS(parent, name string) (string, error) {
+func mkdirRegisteredFS(reg *fsRegistry, parentID, name string) (string, string, error) {
 	if err := validateDirName(name); err != nil {
-		return "", err
+		return "", "", err
 	}
-	parentAbs, err := normalizeArchivePath(parent)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(parentAbs)
-	if err != nil {
-		return "", fmt.Errorf("parent folder does not exist: %w", err)
-	}
-	if !info.IsDir() {
-		return "", errors.New("parent path is not a folder")
+	parentAbs, ok := reg.resolve(parentID)
+	if !ok {
+		return "", "", errors.New("parent folder does not exist")
 	}
 
-	target := filepath.Join(parentAbs, name)
-	if filepath.Dir(target) != filepath.Clean(parentAbs) {
-		return "", errors.New("invalid folder name")
+	root, err := os.OpenRoot(parentAbs)
+	if err != nil {
+		return "", "", fmt.Errorf("open parent folder: %w", err)
 	}
-	if err := os.Mkdir(target, 0o755); err != nil {
-		return "", err
+	defer func() { _ = root.Close() }()
+
+	if err := root.Mkdir(name, 0o755); err != nil {
+		return "", "", err
 	}
-	return target, nil
+
+	entries, err := os.ReadDir(parentAbs)
+	if err != nil {
+		return "", "", err
+	}
+	for _, entry := range entries {
+		if entry.Name() == name && entry.IsDir() {
+			created := filepath.Join(parentAbs, entry.Name())
+			return reg.register(created), created, nil
+		}
+	}
+	return "", "", errors.New("created folder not found")
 }

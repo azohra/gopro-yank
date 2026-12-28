@@ -1,16 +1,48 @@
 (() => {
   "use strict";
 
+  const SESSION_STORAGE_KEY = "gopro_yank_session_token";
+
   const state = {
+    token: "",
     data: null,
     filter: "all",
     search: "",
+    fsID: "",
+    fsParentID: "",
     fsPath: "",
-    fsParent: "",
     skipTargetID: "",
     stoppingClient: false,
-    eventSource: null,
+    sseController: null,
   };
+
+  function initSessionToken() {
+    let token = "";
+    const hash = window.location.hash || "";
+    if (hash.startsWith("#")) {
+      const params = new URLSearchParams(hash.slice(1));
+      token = params.get("token") || "";
+    }
+    if (!token && window.location.search) {
+      const params = new URLSearchParams(window.location.search);
+      token = params.get("token") || "";
+    }
+    if (token) {
+      try {
+        window.sessionStorage.setItem(SESSION_STORAGE_KEY, token);
+      } catch {
+        // Ignore storage restrictions; keep in memory.
+      }
+      window.history.replaceState(null, "", "/");
+    } else {
+      try {
+        token = window.sessionStorage.getItem(SESSION_STORAGE_KEY) || "";
+      } catch {
+        token = "";
+      }
+    }
+    state.token = token;
+  }
 
   const el = (id) => document.getElementById(id);
 
@@ -49,19 +81,35 @@
     return button;
   }
 
-  function makeLink(label, href, className) {
-    const link = document.createElement("a");
-    link.href = href;
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.className = className;
-    link.textContent = label;
-    return link;
+  async function openReport() {
+    try {
+      const headers = {};
+      if (state.token) {
+        headers.Authorization = `Bearer ${state.token}`;
+      }
+      const response = await fetch("/api/report", { headers });
+      if (!response.ok) {
+        throw new Error(`Could not load report (${response.status})`);
+      }
+      const html = await response.text();
+      const blob = new Blob([html], { type: "text/html; charset=utf-8" });
+      const blobURL = URL.createObjectURL(blob);
+      const win = window.open(blobURL, "_blank", "noopener");
+      if (!win) {
+        window.location.href = blobURL;
+      }
+      window.setTimeout(() => URL.revokeObjectURL(blobURL), 60000);
+    } catch (err) {
+      showLocalErrorBanner("Could not open archive report", err.message);
+    }
   }
 
   async function apiRequest(method, url, body) {
     const headers = { "X-GoPro-Yank": "1" };
-    const options = { method, headers, credentials: "same-origin" };
+    if (state.token) {
+      headers.Authorization = `Bearer ${state.token}`;
+    }
+    const options = { method, headers };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
@@ -189,7 +237,7 @@
         makeButton("Check files", "btn btn-secondary", () => triggerVerify(false), busy),
       );
       if (arch.has_report) {
-        archiveActions.append(makeLink("Open report", "/report", "btn btn-secondary"));
+        archiveActions.append(makeButton("Open report", "btn btn-secondary", () => openReport(), false));
       }
       archiveActions.append(
         makeButton("Delete local archive", "btn btn-danger-link", () => openDeleteDialog(), busy),
@@ -645,9 +693,9 @@
 
   async function triggerQuit() {
     state.stoppingClient = true;
-    if (state.eventSource) {
-      state.eventSource.close();
-      state.eventSource = null;
+    if (state.sseController) {
+      state.sseController.abort();
+      state.sseController = null;
     }
     try {
       await apiRequest("POST", "/api/quit");
@@ -665,19 +713,20 @@
   }
 
   // Folder picker modal
-  async function loadFolderListing(pathValue) {
+  async function loadFolderListing(dirID) {
     showInlineError("fs-error", "");
-    const query = pathValue ? `?path=${encodeURIComponent(pathValue)}` : "";
+    const query = dirID ? `?id=${encodeURIComponent(dirID)}` : "";
     const listing = await apiRequest("GET", `/api/fs${query}`);
     renderFolderListing(listing);
   }
 
   function renderFolderListing(listing) {
+    state.fsID = listing.id || "";
+    state.fsParentID = listing.parent_id || "";
     state.fsPath = listing.path || "";
-    state.fsParent = listing.parent || "";
 
     el("fs-current-path").textContent = state.fsPath;
-    el("btn-fs-up").disabled = !state.fsParent;
+    el("btn-fs-up").disabled = !state.fsParentID;
 
     const freeEl = el("fs-free-space");
     if (listing.free_known) {
@@ -703,7 +752,7 @@
         btn.append(freeSpan);
       }
       btn.addEventListener("click", () => {
-        loadFolderListing(vol.path).catch((err) => showInlineError("fs-error", err.message));
+        loadFolderListing(vol.id).catch((err) => showInlineError("fs-error", err.message));
       });
       volEl.append(btn);
     }
@@ -731,7 +780,7 @@
       }
 
       btn.addEventListener("click", () => {
-        loadFolderListing(dir.path).catch((err) => showInlineError("fs-error", err.message));
+        loadFolderListing(dir.id).catch((err) => showInlineError("fs-error", err.message));
       });
       dirsEl.append(btn);
     }
@@ -742,8 +791,7 @@
     showInlineError("fs-error", "");
     openDialog("dialog-folder");
     try {
-      const startPath = state.data ? state.data.archive_root : "";
-      await loadFolderListing(startPath);
+      await loadFolderListing("");
     } catch (err) {
       showInlineError("fs-error", err.message);
     }
@@ -813,37 +861,72 @@
     input.focus();
   }
 
-  function connectEvents() {
-    if (state.stoppingClient) return;
-    if (state.eventSource) {
-      state.eventSource.close();
+  function handleSSEBlock(block) {
+    let eventName = "message";
+    const dataLines = [];
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (!rawLine || rawLine.startsWith(":")) continue;
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim();
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trimStart());
+      }
     }
-    const source = new EventSource("/api/events");
-    state.eventSource = source;
+    if (dataLines.length === 0) return;
+    try {
+      const payload = JSON.parse(dataLines.join("\n"));
+      if (eventName === "state") applyState(payload);
+      else if (eventName === "progress") applyProgress(payload);
+    } catch {
+      // Ignore malformed event.
+    }
+  }
 
-    source.addEventListener("state", (event) => {
-      if (state.stoppingClient) return;
-      try {
-        applyState(JSON.parse(event.data));
-      } catch {
-        // Ignore malformed event.
+  async function connectEvents() {
+    if (state.stoppingClient || !state.token) return;
+    if (state.sseController) {
+      state.sseController.abort();
+    }
+    const controller = new AbortController();
+    state.sseController = controller;
+    try {
+      const response = await fetch("/api/events", {
+        headers: {
+          Authorization: `Bearer ${state.token}`,
+          Accept: "text/event-stream",
+        },
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) return;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (!state.stoppingClient) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let sep;
+        while ((sep = buffer.indexOf("\n\n")) !== -1) {
+          const block = buffer.slice(0, sep);
+          buffer = buffer.slice(sep + 2);
+          handleSSEBlock(block);
+        }
       }
-    });
-
-    source.addEventListener("progress", (event) => {
-      if (state.stoppingClient) return;
-      try {
-        applyProgress(JSON.parse(event.data));
-      } catch {
-        // Ignore malformed progress event.
-      }
-    });
+    } catch {
+      // Aborted on Quit or transient disconnect.
+    }
+    if (!state.stoppingClient && state.sseController === controller) {
+      window.setTimeout(() => {
+        if (!state.stoppingClient) connectEvents();
+      }, 1000);
+    }
   }
 
   function bindEvents() {
     el("btn-quit").addEventListener("click", triggerQuit);
     el("btn-stop").addEventListener("click", triggerStop);
     el("btn-dismiss-banner").addEventListener("click", triggerDismissBanner);
+    el("banner-report-link").addEventListener("click", openReport);
     el("btn-primary-archive").addEventListener("click", openArchiveConfirm);
 
     el("library-search").addEventListener("input", (event) => {
@@ -864,8 +947,8 @@
 
     // Folder dialog actions
     el("btn-fs-up").addEventListener("click", () => {
-      if (!state.fsParent) return;
-      loadFolderListing(state.fsParent).catch((err) => showInlineError("fs-error", err.message));
+      if (!state.fsParentID) return;
+      loadFolderListing(state.fsParentID).catch((err) => showInlineError("fs-error", err.message));
     });
 
     el("form-mkdir").addEventListener("submit", async (event) => {
@@ -874,7 +957,7 @@
       showInlineError("fs-error", "");
       try {
         const res = await apiRequest("POST", "/api/fs/mkdir", {
-          parent: state.fsPath,
+          parent_id: state.fsID,
           name,
         });
         el("input-mkdir").value = "";
@@ -887,10 +970,10 @@
     });
 
     el("btn-use-folder").addEventListener("click", async () => {
-      if (!state.fsPath) return;
+      if (!state.fsID) return;
       showInlineError("fs-error", "");
       try {
-        const snap = await apiRequest("POST", "/api/folder", { path: state.fsPath });
+        const snap = await apiRequest("POST", "/api/folder", { id: state.fsID });
         closeDialog("dialog-folder");
         applyState(snap);
       } catch (err) {
@@ -982,6 +1065,7 @@
   }
 
   async function boot() {
+    initSessionToken();
     bindEvents();
     try {
       const snap = await apiRequest("GET", "/api/state");

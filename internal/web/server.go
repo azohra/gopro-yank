@@ -27,7 +27,6 @@ import (
 var embeddedAssets embed.FS
 
 const (
-	sessionCookieName = "gopro_yank_session"
 	appCSP            = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	reportCSP         = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	maxJSONBodyBytes  = 1 << 20
@@ -153,6 +152,7 @@ type Server struct {
 	taskStarted time.Time
 	banner      *BannerState
 	demo        *demoSandbox
+	fsReg       *fsRegistry
 
 	subMu       sync.Mutex
 	subscribers map[chan sseEvent]struct{}
@@ -203,6 +203,7 @@ func NewServer(ctx context.Context, opts Options) (*Server, error) {
 		baseCancel:    baseCancel,
 		quitCh:        make(chan struct{}),
 		stopSSE:       make(chan struct{}),
+		fsReg:         newFSRegistry(),
 		subscribers:   map[chan sseEvent]struct{}{},
 	}
 
@@ -225,6 +226,7 @@ func NewServer(ctx context.Context, opts Options) (*Server, error) {
 			root = abs
 		}
 		s.archiveRoot = root
+		s.fsReg.seed(root)
 		if _, _, credErr := gopro.LoadCredentials(s.envPath); credErr == nil {
 			s.connected = true
 		}
@@ -244,8 +246,8 @@ func (s *Server) Host() string { return s.host }
 // BaseURL returns the server base URL without the token query string.
 func (s *Server) BaseURL() string { return "http://" + s.host }
 
-// LaunchURL returns the tokenized startup URL that sets the session cookie.
-func (s *Server) LaunchURL() string { return fmt.Sprintf("http://%s/?token=%s", s.host, s.token) }
+// LaunchURL returns the tokenized startup URL carrying the session token in the fragment.
+func (s *Server) LaunchURL() string { return fmt.Sprintf("http://%s/#token=%s", s.host, s.token) }
 
 // Token returns the server's random session token.
 func (s *Server) Token() string { return s.token }
@@ -485,19 +487,20 @@ func (s *Server) broadcastState() {
 	s.broadcast("state", s.snapshot())
 }
 
-func (s *Server) hasValidCookie(r *http.Request) bool {
-	cookie, err := r.Cookie(sessionCookieName)
-	if err != nil {
+func (s *Server) hasValidBearer(r *http.Request) bool {
+	auth := r.Header.Get("Authorization")
+	provided, ok := strings.CutPrefix(auth, "Bearer ")
+	if !ok || provided == "" {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.token)) == 1
+	return subtle.ConstantTimeCompare([]byte(provided), []byte(s.token)) == 1
 }
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/assets/", s.handleAssets)
-	mux.HandleFunc("/report", s.handleReport)
+	mux.HandleFunc("/api/report", s.handleReport)
 	mux.HandleFunc("/api/state", s.handleState)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.HandleFunc("/api/fs", s.handleFS)
@@ -518,9 +521,8 @@ func (s *Server) routes() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if r.URL.Path == "/report" {
+		if r.URL.Path == "/api/report" {
 			w.Header().Set("Content-Security-Policy", reportCSP)
-			w.Header().Set("Cache-Control", "no-store")
 		} else {
 			w.Header().Set("Content-Security-Policy", appCSP)
 		}
@@ -533,14 +535,9 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 
-		isAPI := strings.HasPrefix(r.URL.Path, "/api/")
-		if isAPI || r.URL.Path == "/report" {
-			if !s.hasValidCookie(r) {
-				if isAPI {
-					writeJSONError(w, http.StatusUnauthorized, "session authentication required")
-				} else {
-					http.Error(w, "Unauthorized", http.StatusUnauthorized)
-				}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			if !s.hasValidBearer(r) {
+				writeJSONError(w, http.StatusUnauthorized, "session authentication required")
 				return
 			}
 		}
