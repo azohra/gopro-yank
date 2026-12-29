@@ -83,10 +83,10 @@ workflows own triggers, permissions, credentials, and runners.
 
 ## Releases
 
-`release-drafter` maintains one draft release on GitHub. The `skip-changelog`
-label excludes a pull request from both release notes and version calculation,
-including titles with a `!` marker. `build`, `chore`, `ci`, `docs`, `style`,
-and `test` titles receive that label automatically.
+`release-drafter` maintains one draft release on GitHub. The `internal` label
+excludes a pull request from both release notes and version calculation,
+including titles with a `!` marker. `build`, `chore`, `ci`, `docs`, `refactor`,
+`style`, and `test` titles receive that label automatically.
 
 For included changes, labels group features under Added and fixes under Fixed.
 `feat` advances the minor version, `fix` advances the patch, and `!` advances
