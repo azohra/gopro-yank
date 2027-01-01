@@ -36,6 +36,7 @@ func writeZIPFile(t *testing.T, dir string, files map[string][]byte) string {
 }
 
 func TestExtractZIPHandlesCollisionsAndRecovery(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +88,7 @@ func TestExtractZIPHandlesCollisionsAndRecovery(t *testing.T) {
 }
 
 func TestExtractZIPCleansUpStagingOnErrorAndCancel(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

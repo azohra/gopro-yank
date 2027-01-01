@@ -37,10 +37,14 @@ func zipBytes(t *testing.T, files map[string][]byte) []byte {
 	return buffer.Bytes()
 }
 
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("AUTH_TOKEN")
+	_ = os.Unsetenv("USER_ID")
+	os.Exit(m.Run())
+}
+
 func writeEnv(t *testing.T, token string) string {
 	t.Helper()
-	t.Setenv("AUTH_TOKEN", "")
-	t.Setenv("USER_ID", "")
 	envPath := filepath.Join(t.TempDir(), ".env")
 	if err := gopro.SaveCredentials(envPath, token, "user-1"); err != nil {
 		t.Fatal(err)
@@ -49,6 +53,7 @@ func writeEnv(t *testing.T, token string) string {
 }
 
 func TestInspectLibraryReadOnlyAndCountsCorruptedItemsAsRemaining(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/media/user":
@@ -124,6 +129,7 @@ func TestInspectLibraryReadOnlyAndCountsCorruptedItemsAsRemaining(t *testing.T) 
 }
 
 func TestArchiveLibraryConnectsBeforeCreatingRoot(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
@@ -148,6 +154,7 @@ func TestArchiveLibraryConnectsBeforeCreatingRoot(t *testing.T) {
 }
 
 func TestArchiveLibraryCachesFullRecordsAndCleansStaging(t *testing.T) {
+	t.Parallel()
 	payload := zipBytes(t, map[string][]byte{"GX010001.MP4": []byte("payload")})
 	var fullCalls atomic.Int32
 
@@ -218,6 +225,7 @@ func TestArchiveLibraryCachesFullRecordsAndCleansStaging(t *testing.T) {
 }
 
 func TestArchiveLibraryCancellationDoesNotCorruptManifest(t *testing.T) {
+	t.Parallel()
 	downloadStarted := make(chan struct{}, 1)
 	release := make(chan struct{})
 
@@ -301,6 +309,7 @@ func TestArchiveLibraryCancellationDoesNotCorruptManifest(t *testing.T) {
 }
 
 func TestArchiveLibraryAuthExpiryReturnsErrAuthWithoutRecordingFailure(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/media/user":
@@ -348,6 +357,7 @@ func TestArchiveLibraryAuthExpiryReturnsErrAuthWithoutRecordingFailure(t *testin
 }
 
 func TestArchiveLibraryBadZIPRecordsFailureAndReturnsIncomplete(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/media/user":
@@ -395,6 +405,7 @@ func TestArchiveLibraryBadZIPRecordsFailureAndReturnsIncomplete(t *testing.T) {
 }
 
 func TestVerifyArchiveAndRefreshSnapshot(t *testing.T) {
+	t.Parallel()
 	payload := zipBytes(t, map[string][]byte{"GX010001.MP4": []byte("payload")})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -444,6 +455,7 @@ func TestVerifyArchiveAndRefreshSnapshot(t *testing.T) {
 }
 
 func TestArchiveLibraryDiskSpaceCheckIncludesCorruptedItem(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/media/user":

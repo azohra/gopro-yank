@@ -78,7 +78,14 @@ func waitForIdle(t *testing.T, srv *Server) StateSnapshot {
 	return StateSnapshot{}
 }
 
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("AUTH_TOKEN")
+	_ = os.Unsetenv("USER_ID")
+	os.Exit(m.Run())
+}
+
 func TestEmbeddedFaviconMatchesWebsiteByteForByte(t *testing.T) {
+	t.Parallel()
 	wwwFavicon, err := os.ReadFile(filepath.Join("..", "..", "www", "public", "favicon.svg"))
 	if err != nil {
 		t.Fatalf("read www favicon: %v", err)
@@ -93,6 +100,7 @@ func TestEmbeddedFaviconMatchesWebsiteByteForByte(t *testing.T) {
 }
 
 func TestOpenHelpersAndDesktopDetection(t *testing.T) {
+	t.Parallel()
 	got, err := FileURL(filepath.Join(t.TempDir(), "My GoPro #1", "report.html"))
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +140,7 @@ func TestOpenHelpersAndDesktopDetection(t *testing.T) {
 }
 
 func TestFSBrowserAndMkdirValidation(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	subArchive := filepath.Join(base, "ExistingArchive")
 	subPlain := filepath.Join(base, "PlainDir")
@@ -212,6 +221,7 @@ func TestFSBrowserAndMkdirValidation(t *testing.T) {
 }
 
 func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
+	t.Parallel()
 	srv, err := NewServer(context.Background(), Options{Demo: true, NoBrowser: true})
 	if err != nil {
 		t.Fatal(err)
@@ -306,6 +316,7 @@ func TestSecurityHeadersAuthHostAndCSRF(t *testing.T) {
 }
 
 func TestDemoModeSandboxEndToEnd(t *testing.T) {
+	t.Parallel()
 	// Even with a real archive in temp dir, demo mode must ignore it completely.
 	realRoot := t.TempDir()
 	realArch, _ := archive.New(realRoot)
@@ -466,6 +477,7 @@ func TestDemoModeSandboxEndToEnd(t *testing.T) {
 }
 
 func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
+	t.Parallel()
 	payload := zipBytes(t, map[string][]byte{"GX010001.MP4": []byte("video-bytes")})
 	var failAuth atomic.Bool
 
@@ -501,8 +513,6 @@ func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
 	}))
 	defer mockGoPro.Close()
 
-	t.Setenv("AUTH_TOKEN", "")
-	t.Setenv("USER_ID", "")
 	root := filepath.Join(t.TempDir(), "GoProArchive")
 	envPath := filepath.Join(t.TempDir(), ".env")
 
@@ -654,6 +664,7 @@ func TestLiveServerFlowSSEAuthResetAndGracefulQuit(t *testing.T) {
 }
 
 func TestStopCancellationBusyConflictAndLiveFSHandlers(t *testing.T) {
+	t.Parallel()
 	// 1. Demo archive cancellation via /api/stop + 409 Conflict while busy.
 	demoSrv, err := NewServer(context.Background(), Options{Demo: true, NoBrowser: true})
 	if err != nil {

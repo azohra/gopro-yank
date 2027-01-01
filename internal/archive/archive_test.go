@@ -53,6 +53,7 @@ func addArchived(t *testing.T, a *Archive, item gopro.MediaItem, relative string
 }
 
 func TestSnapshotSanitizesPreservesRichSourceAndReconciles(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +125,7 @@ func TestSnapshotSanitizesPreservesRichSourceAndReconciles(t *testing.T) {
 }
 
 func TestHasFullSourceFalseOnFullRecordError(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +142,7 @@ func TestHasFullSourceFalseOnFullRecordError(t *testing.T) {
 }
 
 func TestVerifyPersistsCorruptionAndIsArchivedAgreesWithNeedsDownload(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +172,7 @@ func TestVerifyPersistsCorruptionAndIsArchivedAgreesWithNeedsDownload(t *testing
 }
 
 func TestVerifyContextReportsNonRegularFileCleanly(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -198,6 +202,7 @@ func TestVerifyContextReportsNonRegularFileCleanly(t *testing.T) {
 }
 
 func TestVerifyCanBeStopped(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -215,6 +220,7 @@ func TestVerifyCanBeStopped(t *testing.T) {
 }
 
 func TestSummaryVerdict(t *testing.T) {
+	t.Parallel()
 	if v := (Summary{}).Verdict(nil); v.Text != "NO MEDIA ARCHIVED" || v.Tone != "muted" {
 		t.Fatalf("empty summary verdict: %+v", v)
 	}
@@ -235,6 +241,7 @@ func TestSummaryVerdict(t *testing.T) {
 }
 
 func TestLoadsPortableManifestWithLegacyAdoption(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := filepath.Join(root, "originals", "portable.mp4")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

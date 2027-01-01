@@ -12,6 +12,7 @@ import (
 )
 
 func TestDeleteLocalArchivePreservesUnrelatedFiles(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	a, err := New(root)
 	if err != nil {
@@ -53,6 +54,7 @@ func TestDeleteLocalArchivePreservesUnrelatedFiles(t *testing.T) {
 }
 
 func TestDeleteLocalArchivePreflightsEveryPath(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	a, err := New(root)
 	if err != nil {
@@ -84,6 +86,7 @@ func TestDeleteLocalArchivePreflightsEveryPath(t *testing.T) {
 }
 
 func TestDeleteLocalArchiveHonorsCancellationBeforeDeleting(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	a, err := New(root)
 	if err != nil {
