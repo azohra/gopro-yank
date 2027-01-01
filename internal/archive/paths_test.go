@@ -9,6 +9,7 @@ import (
 )
 
 func TestSecureJoinRejectsEscapesAndInvalidForms(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 
 	badPaths := []string{
@@ -64,6 +65,7 @@ func TestSecureJoinRejectsEscapesAndInvalidForms(t *testing.T) {
 }
 
 func TestDatePathValidation(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"2026-07-12T11:59:00Z": "2026/07/12",
 		"2025-01-31":           "2025/01/31",
@@ -85,6 +87,7 @@ func TestDatePathValidation(t *testing.T) {
 }
 
 func TestSafeFilename(t *testing.T) {
+	t.Parallel()
 	if got := SafeFilename(`folder\subdir\CON.mp4`); got != "_CON.mp4" {
 		t.Fatalf("reserved Windows name: got %q, want _CON.mp4", got)
 	}
@@ -102,6 +105,7 @@ func TestSafeFilename(t *testing.T) {
 }
 
 func TestHumanBytes(t *testing.T) {
+	t.Parallel()
 	cases := map[int64]string{
 		-10:                    "0 B",
 		0:                      "0 B",
@@ -120,6 +124,7 @@ func TestHumanBytes(t *testing.T) {
 }
 
 func TestFreeDiskBytesWalksUpMissingDirectory(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "not", "yet", "created", "GoPro")
 	free, ok := FreeDiskBytes(missing)
 	if !ok || free <= 0 {

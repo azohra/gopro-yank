@@ -77,14 +77,17 @@ depends = ["build"]
 sources = ["@group:app"]
 outputs = []
 cache = { enabled = true }
-run = """
-[ -z "$(gofmt -l cmd internal)" ] || { echo 'Run mise run format' >&2; exit 1; }
-go vet ./...
-golangci-lint run ./...
-go test -race ./...
-GOOS=linux GOARCH=amd64 go build ./...
-GOOS=windows GOARCH=amd64 go build ./...
-"""
+shell = "sh -ec"
+run = [
+  { parallel = [
+    'out=$(gofmt -l cmd internal); [ -z "$out" ] || { printf "%s\nRun mise run format\n" "$out" >&2; exit 1; }',
+    "go vet ./...",
+    "golangci-lint run ./...",
+    "go test -race ./...",
+    "GOOS=linux GOARCH=amd64 go build ./...",
+    "GOOS=windows GOARCH=amd64 go build ./...",
+  ] },
+]
 
 [tasks.changelog]
 description = "Render the Conventional change history"
@@ -108,7 +111,7 @@ run = "goreleaser release --clean"
 [deps.npm]
 auto = true
 dir = "www"
-run = "npm ci"
+run = "npm ci --no-audit --no-fund"
 
 [tasks."www:dev"]
 description = "Develop the website with Vite"
@@ -132,11 +135,13 @@ depends = ["www:build"]
 sources = ["@group:www"]
 outputs = []
 cache = { enabled = true }
-run = """
-sh -n public/install.sh
-npm test
-wrangler deploy --dry-run
-"""
+run = [
+  { parallel = [
+    "sh -n public/install.sh",
+    "npm test",
+    "wrangler deploy --dry-run",
+  ] },
+]
 
 [tasks."www:deploy"]
 description = "Deploy the build in www/dist to Cloudflare"
@@ -154,7 +159,28 @@ wrangler deploy --tag "$(git rev-parse --short HEAD)"
 [tasks."check:tasks"]
 description = "Every task definition is valid"
 outputs = []
-run = "mise tasks validate"
+run = '''
+#!/usr/bin/env python3
+import json
+import subprocess
+import sys
+
+proc = subprocess.run(["mise", "tasks", "validate", "--json"], capture_output=True, text=True)
+try:
+    report = json.loads(proc.stdout)
+except json.JSONDecodeError:
+    sys.stderr.write(proc.stderr or proc.stdout or "mise tasks validate failed\n")
+    sys.exit(proc.returncode or 1)
+
+if proc.returncode != 0 or report.get("errors", 0) > 0 or report.get("warnings", 0) > 0:
+    for issue in report.get("issues", []):
+        print(
+            f"{issue.get('task', '?')}: [{issue.get('severity', '?')}] "
+            f"{issue.get('category', '')}: {issue.get('message', '')}",
+            file=sys.stderr,
+        )
+    sys.exit(1)
+'''
 
 [tasks.check]
 description = "Check the application and the website"

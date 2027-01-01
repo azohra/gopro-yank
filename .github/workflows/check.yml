@@ -22,34 +22,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
+      - id: mise
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
         env:
           MISE_GITHUB_TOKEN: ${{ github.token }}
         with:
           minimum_release_age: 24h
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+          cache_save: ${{ github.event_name == 'push' }}
+          cache_tasks: true
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}-${{ hashFiles('go.sum') }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
           restore-keys: |
-            go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}-
-      # mise's task artifact cache: a task whose inputs match an entry replays
-      # instead of running. Pull requests read what main has proven; only main
-      # writes, so a pull request can never seed an entry main relies on.
-      - id: task-cache
-        run: echo "dir=$(mise cache path)/task-artifacts" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.task-cache.outputs.dir }}
-          key: mise-tasks-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: |
-            mise-tasks-${{ runner.os }}-${{ runner.arch }}-
+            go-${{ runner.os }}-${{ runner.arch }}-${{ steps.mise.outputs.go }}-
+            go-${{ runner.os }}-${{ runner.arch }}-
       - run: mise run check
       - run: mise run dist
-      - if: github.event_name == 'push'
+      - if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: ${{ steps.task-cache.outputs.dir }}
-          key: mise-tasks-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+      - if: always() && github.event_name == 'push' && steps.mise.outcome == 'success'
+        name: Prune stale task cache entries
+        run: |
+          python3 - "$(mise cache path)/task-artifacts/v2" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          cache_dir = sys.argv[1]
+          if not os.path.isdir(cache_dir):
+              sys.exit(0)
+
+          proc = subprocess.run(["mise", "cache", "task", "**", "--json"], capture_output=True, text=True)
+          if proc.returncode != 0:
+              sys.exit(0)
+
+          keep = {
+              entry["key"]
+              for task in json.loads(proc.stdout)
+              for entry in task.get("entries", [])
+              if entry.get("current")
+          }
+          if not keep:
+              sys.exit(0)
+
+          for name in os.listdir(cache_dir):
+              if name.split(".", 1)[0] not in keep:
+                  os.remove(os.path.join(cache_dir, name))
+          PY

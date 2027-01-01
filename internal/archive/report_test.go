@@ -10,6 +10,7 @@ import (
 )
 
 func TestReportIsSelfContainedWithLightAndDarkThemes(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +48,7 @@ func TestReportIsSelfContainedWithLightAndDarkThemes(t *testing.T) {
 }
 
 func TestReportIncludesRecordedManifestIssuesAndSortsDeterministically(t *testing.T) {
+	t.Parallel()
 	a, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

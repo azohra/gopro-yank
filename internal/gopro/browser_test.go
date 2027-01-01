@@ -14,6 +14,7 @@ import (
 )
 
 func TestGoProAccessTokenStaysWithinGoPro(t *testing.T) {
+	t.Parallel()
 	token := goProAccessToken([]browserCookie{
 		{Name: "gp_access_token", Value: "wrong", Domain: "notgopro.com"},
 		{Name: "gp_access_token", Value: "token", Domain: ".gopro.com"},
@@ -24,6 +25,7 @@ func TestGoProAccessTokenStaysWithinGoPro(t *testing.T) {
 }
 
 func TestCaptureBrowserTokenWaitsForLogin(t *testing.T) {
+	t.Parallel()
 	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		connection, err := upgrader.Upgrade(writer, request, nil)
@@ -67,6 +69,7 @@ func TestCaptureBrowserTokenWaitsForLogin(t *testing.T) {
 }
 
 func TestCaptureBrowserTokenUnblocksOnContextCancelAndBrowserExit(t *testing.T) {
+	t.Parallel()
 	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	stalled := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -79,13 +82,14 @@ func TestCaptureBrowserTokenUnblocksOnContextCancelAndBrowserExit(t *testing.T) 
 		_ = connection.ReadJSON(&req)
 		<-stalled
 	}))
-	defer func() {
+	t.Cleanup(func() {
 		close(stalled)
 		server.Close()
-	}()
+	})
 	address := "ws" + strings.TrimPrefix(server.URL, "http")
 
 	t.Run("context cancel", func(t *testing.T) {
+		t.Parallel()
 		ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
 		defer cancel()
 		_, err := captureBrowserToken(ctx, address, nil)
@@ -95,6 +99,7 @@ func TestCaptureBrowserTokenUnblocksOnContextCancelAndBrowserExit(t *testing.T) 
 	})
 
 	t.Run("browser closed", func(t *testing.T) {
+		t.Parallel()
 		browserDone := make(chan struct{})
 		go func() {
 			time.Sleep(60 * time.Millisecond)

@@ -14,6 +14,7 @@ import (
 )
 
 func TestClientOptionsAndAuthCookieOnly(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if cookie, err := r.Cookie("gp_access_token"); err != nil || cookie.Value != "tok-123" {
 			t.Errorf("unexpected access token cookie: %v %v", cookie, err)
@@ -42,6 +43,7 @@ func TestClientOptionsAndAuthCookieOnly(t *testing.T) {
 }
 
 func TestParseRetryAfterFloatDateAndClamp(t *testing.T) {
+	t.Parallel()
 	fallback := 2 * time.Second
 
 	if got := parseRetryAfter("1.5", fallback); got != 1500*time.Millisecond {
@@ -74,6 +76,7 @@ func TestParseRetryAfterFloatDateAndClamp(t *testing.T) {
 }
 
 func TestGetRetries429And5xxAndStopsOn401(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -121,6 +124,7 @@ func TestGetRetries429And5xxAndStopsOn401(t *testing.T) {
 }
 
 func TestStreamSourceZIPRetriesTransientBeforeWritingAndRedactsToken(t *testing.T) {
+	t.Parallel()
 	var attempts atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch attempts.Add(1) {
@@ -164,6 +168,7 @@ func TestStreamSourceZIPRetriesTransientBeforeWritingAndRedactsToken(t *testing.
 }
 
 func TestFullRecordsStopsFastOnAuthError(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -186,6 +191,7 @@ func TestFullRecordsStopsFastOnAuthError(t *testing.T) {
 }
 
 func TestFullRecordsCancellationDoesNotEmbedError(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -230,6 +236,7 @@ func TestFullRecordsCancellationDoesNotEmbedError(t *testing.T) {
 }
 
 func TestFullRecordsPerItemErrorRetainsOtherItems(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/media/good" {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "good", "extra": true})
@@ -257,6 +264,7 @@ func TestFullRecordsPerItemErrorRetainsOtherItems(t *testing.T) {
 }
 
 func TestProfileUserID(t *testing.T) {
+	t.Parallel()
 	if got := ProfileUserID(map[string]any{"user": map[string]any{"id": "nested"}}); got != "nested" {
 		t.Fatalf("got %q", got)
 	}
